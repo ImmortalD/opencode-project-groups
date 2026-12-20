@@ -1,0 +1,1636 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenCode Desktop · 会话侧栏设计评审</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;color:#282a30;background:white}
+body{display:grid;grid-template-columns:min(318px,100vw) 1fr}aside{background:#f8f9fb;height:100vh;position:sticky;top:0;border-right:1px solid #e5e6ea;padding:14px 10px;display:flex;flex-direction:column;user-select:none}
+button,input{font:inherit;color:inherit;border:0;background:none;min-width:0}button{cursor:pointer;border-radius:7px;display:flex;align-items:center;gap:9px;padding:5px 10px;text-align:left}
+button:hover,.selected{background:#e9ebef;color:#18191b}button:focus-visible{outline:2px solid #5586ce}
+nav button,.row,.head,#menu button{width:100%;height:33px}nav{color:#656870}svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#bar{display:flex;align-items:center;margin:12px 4px 0;background:white;border:1px solid #dddfe4;border-radius:9px;color:#646875;padding:2px 4px;gap:1px}
+#bar:focus-within{border-color:#7498d0;box-shadow:0 0 0 2px #648acd1c}#bar button{height:25px;padding:3px 5px;font:14px "Segoe UI";border-radius:5px}
+#bar button.on,.on{background:#dfebff;color:#2456a2}input{outline:0;flex:1;width:0;color:#282a30}#list{overflow:auto;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#969ba4 transparent}
+#list::-webkit-scrollbar{width:8px}#list::-webkit-scrollbar-track{background:transparent}#list::-webkit-scrollbar-thumb{background:#969ba4;border:2px solid #f8f9fb;border-radius:99px}#list::-webkit-scrollbar-thumb:hover{background:#767b84}
+.head{margin:15px 0 3px;font-size:13px;color:#767982;font-weight:600}.row{color:#50535b;gap:7px}.project{font-weight:550;color:#30333b}.child{padding-left:26px}
+.label{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}.arrow{font:17px Arial;transform:rotate(90deg);width:9px}.fold .arrow{transform:none}
+small,.meta{color:#858990;font-size:12px}.selected{color:#17191b}.row:hover .actions,.row:focus-visible .actions{display:flex}.actions{display:none;gap:7px}.actions svg{width:14px}.actions svg:hover{color:#2257b1}.row:hover .meta{display:none}
+.before{box-shadow:inset 0 2px #447acf}.after{box-shadow:inset 0 -2px #447acf}.spin{width:12px;height:12px;border:1.6px solid #bbb;border-top-color:#393b42;border-radius:100%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+main{width:min(100%,670px);padding:clamp(22px,5vw,76px);margin:auto;margin-top:0;min-width:0}h1{font-size:28px;margin:8px 0}h2{font-size:16px;margin:24px 0 5px}p{color:#626672;margin:5px 0 12px}header{font:600 11px "Segoe UI";letter-spacing:1.7px;color:#4569aa}
+section{border-top:1px solid #e8e9ed;margin-top:22px}.options{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}.options button{border:1px solid #dde1e8;font-size:13px}
+#current{padding:13px 16px;border-radius:10px;background:#f5f7fb;overflow-wrap:anywhere;margin:18px 0}#current strong{display:block;font-size:16px}#current small{display:block}
+#tip,#menu{position:fixed;z-index:2;box-shadow:0 6px 24px #151a2820,0 1px 3px #151a2810;background:white;padding:13px;border:1px solid #e6e6ea;border-radius:10px;width:min(300px,94vw);overflow-wrap:anywhere}
+#tip{pointer-events:none;color:#60636b}#tip b{display:block;color:#202228;margin:3px 0}#menu{width:190px;padding:5px;max-height:95vh;overflow:auto}hr{border:0;border-top:1px solid #eee}#msg{padding:6px 10px;color:#a34126;font-size:13px}#msg:empty,[hidden]{display:none!important}
+#toast{position:fixed;bottom:20px;left:15px;background:#242629;color:white;padding:7px 14px;border-radius:8px;z-index:5}mark{background:#ffe9a8;color:inherit}
+@media(max-width:610px){body{display:block}aside{height:78vh;position:relative;border-bottom:1px solid #ddd}main{padding:24px}}
+.toolbar{display:flex;align-items:center;margin:13px 0 3px}.toolbar .head{margin:0;flex:1}.gear{padding:6px;color:#676c75}
+.badge{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;flex:none;background:var(--paint);color:white;box-shadow:inset 0 -2px 3px #0001}.badge svg{width:16px;height:16px;stroke-width:1.8}
+.elapsed{font:12px Consolas,monospace;color:#54698e}.spin{border-color:#c7d4ea;border-top-color:#16a34a;flex:none}.row:hover .elapsed{display:inline}
+.completedDuration{font-size:11.5px;color:#737d8e;white-space:nowrap;font-variant-numeric:tabular-nums;flex:none}.selected .completedDuration{color:#52627b}
+#fly{position:fixed;z-index:4;display:flex;align-items:start;max-width:98vw}#fly>div,dialog{background:white;border:1px solid #dddfe4;padding:5px;border-radius:10px;box-shadow:0 7px 25px #151a281b}#fly button{width:100%;white-space:nowrap;justify-content:space-between;gap:16px}#fly>div{min-width:176px;max-height:90vh;overflow:auto}
+#settings{position:fixed;inset:0;background:#fff;z-index:6;display:grid;grid-template-columns:clamp(210px,28vw,310px) 1fr;color:#222}
+#prefs,#pane{overflow:auto;padding:16px clamp(14px,3vw,42px) 50px;min-width:0}
+#prefs{padding-right:8px;color:#585858}#prefs button,#home button{width:100%;height:35px;margin-bottom:2px}
+#prefs .selected{background:#ededed;color:#161616}#prefs label,#home label{display:flex;gap:10px;align-items:center;padding:8px 10px;margin:32px 0 12px}#prefs label:focus-within{background:#f6f6f6;border-radius:7px}
+#pane{padding-left:clamp(18px,4vw,60px)}#pane>div{max-width:800px}#pane h1{font-size:19px;margin:0}#pane h2{font-weight:500;font-size:15px;margin:27px 0 12px}#pane p{margin:0;color:#666}
+.box{background:#fafafa;border:1px solid #eaeaea;border-radius:10px;padding:0 19px}.setting{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:70px;padding:13px 0}.setting+.setting{border-top:1px solid #e3e3e3}.setting small{display:block;font-size:13px;color:#696969}
+.setting select{max-width:52%;border:1px solid #ddd;background:white;font:inherit;border-radius:6px;padding:5px;color:#333}
+.setting input{appearance:none;width:32px;flex:none;height:19px;border-radius:14px;background:#ccc;cursor:pointer;padding:3px}.setting input:checked{background:#272727}.setting input:before{content:'';display:block;background:white;width:13px;height:13px;border-radius:50%}.setting input:checked:before{transform:translateX(13px)}.setting input:focus-visible{outline:2px solid #5684cb}
+#home{padding:5vw;display:grid;grid-template-columns:minmax(170px,32%) 1fr;gap:0 5%;align-content:start;min-width:0}#home label{grid-column:1/-1;background:#f7f7f7;border-radius:8px;margin:0 0 24px}#home>div{min-width:0}#home h2{font-weight:500;font-size:15px;margin:10px}
+@media(max-width:740px){#settings{grid-template-columns:145px 1fr}#prefs,#pane{padding:12px 8px 40px}.setting{flex-wrap:wrap}.setting select{max-width:100%}.box{padding:0 10px}#home{grid-template-columns:1fr}#prefs button{padding:5px;gap:5px}}
+#prefs{background:#fbfbfc;border-right:1px solid #eeeef1;padding-right:16px}
+#prefs .selected{background:#eaeaec;font-weight:550}#prefs button{height:36px}
+#pane{padding-top:32px;color:#242529}#pane>div{max-width:850px;margin:auto}#pane h1{font-size:22px;letter-spacing:-.4px}#pane p{color:#74767d}#pane h2{font-weight:600;font-size:16px}
+.settingsSection{border-top:0;margin-top:0}
+#pane .settingsSection>h2{margin:18px 0 10px}#pane .settingsSection:first-child>h2{margin-top:22px}
+.sectionToggle{width:calc(100% + 20px);min-height:40px;margin:0 -10px;padding:7px 10px;border-radius:8px;justify-content:space-between;gap:12px;font:inherit;color:inherit;text-align:left}
+.sectionToggle:hover{background:#f1f2f4;color:inherit}.sectionToggle:focus-visible{outline:2px solid #5586ce;outline-offset:1px}
+.sectionToggle svg{width:16px;height:16px;color:#7a7e88;transform:rotate(90deg);transition:transform .16s ease}
+.sectionToggle[aria-expanded=false] svg{transform:none}
+.settingsSectionBody[hidden]{display:none}
+#tabs{display:flex;gap:24px;margin-top:20px;border-bottom:1px solid #e7e7eb}
+#tabs button{border-radius:0;padding:9px 1px;color:#777981;border-bottom:2px solid transparent}#tabs button[aria-pressed=true]{color:#17181b;border-color:#222327;font-weight:600}
+#tabs button:hover{color:#17181b;background:none}
+#filters,.tools,.projectLine,.preview,.foot,.shapes,.custom{display:flex;align-items:center;gap:10px}
+#filters{margin:0 0 16px;flex-wrap:wrap}.find,.soft,#filters select,.custom input,.setting select{background:white;border:1px solid #dedfe3;box-shadow:0 1px 2px #161b2610;border-radius:8px;padding:6px 11px;font:inherit;color:#31333a}
+.soft:hover{background:#f4f5f7;border-color:#cacdd3}.soft:disabled{color:#a4a6ac;cursor:default;background:#fafafa}
+.find{display:flex;align-items:center;gap:6px;flex:1;min-width:170px;color:#777b84}.find:focus-within,.custom input:focus{border-color:#879fbf;box-shadow:0 0 0 3px #5578a516}
+#catalog{background:#fafafb;border:1px solid #e8e8eb;border-radius:13px;padding:0 20px}
+.projectLine{padding:19px 0;gap:16px}.projectLine+.projectLine{border-top:1px solid #e4e5e8}
+.details{flex:1;min-width:0}.details strong{font-size:15px;font-weight:600}.details small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#70737b}
+.details code{font:12px Consolas,monospace;color:#656972;display:inline-flex;align-items:center;gap:6px}
+.details .dot{height:11px;width:11px;border-radius:3px;box-shadow:inset 0 0 0 1px #0001}
+.badge{font-weight:650;font-family:"Segoe UI","Microsoft YaHei",sans-serif;background:linear-gradient(#ffffff0e,#00000008),var(--paint);box-shadow:inset 0 0 0 1px #0000000d}
+.projectLine .badge{width:36px;height:36px;border-radius:9px;font-size:18px}.projectLine .badge svg{width:21px;height:21px}
+.restore{padding:7px;color:#73757e}.tools{gap:7px}.empty{text-align:center;padding:38px 0;color:#747780}
+#editor{padding:24px;border:1px solid #0001;border-radius:17px;width:min(680px,94vw);max-height:94vh;color:#222329;box-shadow:0 18px 80px #10162230}
+#editor::backdrop{background:#161b2744;backdrop-filter:blur(2px)}#editor h2{margin:0;font-size:19px}#editor p{margin:3px 0;font-size:13px}#editor h3{font-size:13px;color:#686b73;font-weight:500;margin:16px 0 8px}
+.preview{padding:13px 15px;background:#f7f8fa;border-radius:11px;margin:16px 0;gap:13px}.preview .badge{width:48px;height:48px;border-radius:12px;font-size:23px}.preview svg{width:27px;height:27px}
+.shapes{gap:6px;flex-wrap:wrap}.shapes button{border:1px solid #e1e2e6;justify-content:center;width:35px;height:34px;padding:0}.shapes .chosen{background:#edeff3;border-color:#696c73}
+#palette{display:grid;grid-template-columns:repeat(20,1fr);gap:5px}
+#palette button{padding:0;aspect-ratio:1;justify-content:center;border-radius:6px;font-weight:700;box-shadow:inset 0 0 0 1px #0001}
+#palette button:hover{transform:scale(1.1)}#palette .chosen{outline:2px solid #333;outline-offset:1px}
+.custom{margin-top:16px}.custom input{width:120px;flex:none;font:14px Consolas,monospace;padding:9px}.custom small{color:#b02d36}
+.foot{margin-top:20px;border-top:1px solid #eee;padding-top:16px;justify-content:flex-end}.foot button:first-child{margin-right:auto}.primary{background:#232428;color:white;padding:7px 18px}.primary:hover{background:#383a41;color:white}.primary:disabled{opacity:.45;cursor:default}
+@media(max-width:940px){.projectLine{gap:9px;flex-wrap:wrap}.projectLine .details{min-width:120px}.tools{margin-left:auto}#catalog{padding:0 12px}#prefs{padding-right:6px}}
+@media(max-width:600px){#palette{grid-template-columns:repeat(10,1fr)}#editor{padding:14px}.custom{flex-wrap:wrap}.projectLine .details{min-width:0}.tools{width:100%;justify-content:flex-end}#filters button{padding:5px}#prefs{font-size:13px}#settings{grid-template-columns:118px 1fr}#pane h1{font-size:18px}#tabs{gap:12px}#tabs button{font-size:13px}}
+#fly>div{max-width:calc(100vw - 12px);min-width:min(176px,95vw)}
+#fly>div+div{position:fixed}
+#fly button[aria-expanded=true]{background:#e9ebef}
+#fly hr{margin:4px 5px;border:0;border-top:1px solid #e6e7eb}
+#fly button{min-height:33px}
+#undoCopy{color:#2456a2;white-space:nowrap}
+.row.dated{height:52px;flex-wrap:wrap;row-gap:0;align-content:center}
+.stamp{flex:0 0 100%;color:#757b86;font-size:11.5px;line-height:18px;white-space:nowrap;font-variant-numeric:tabular-nums;text-overflow:ellipsis;overflow:hidden}
+.stamp.compact{font-size:10.5px;letter-spacing:-.2px}.selected .stamp{color:#646b76}
+#targets{display:flex;gap:8px;flex-wrap:wrap}
+#targets label{display:flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid #dddfe3;border-radius:8px;background:white;cursor:pointer}
+#targets label:has(:checked){border-color:#969ba4;background:#f1f2f4}
+#targets input[type=checkbox]{appearance:auto;accent-color:#262729;width:15px;height:15px;margin:0;padding:0}
+#targets input:before{display:none}
+.setting input:indeterminate{background:#7c8490}.setting input:indeterminate:before{transform:translateX(6px);border-radius:2px;height:3px}
+#stampPreview{margin:12px 0 16px;border:1px solid #e4e5e8;background:white;border-radius:9px;padding:12px 15px;font-size:13px;color:#585e67}
+#stampPreview div{display:flex;gap:12px;flex-wrap:wrap;align-items:baseline}#stampPreview small{min-width:70px;color:#787e87}
+.stamp.compact{font-family:"Segoe UI","Microsoft YaHei",sans-serif;letter-spacing:-.35px}
+.projectWrap{position:relative;border-radius:7px}.projectWrap:hover,.projectWrap:focus-within{background:#e9ebef}
+.project small{min-width:20px;text-align:center}
+.newSession{position:absolute;right:7px;top:4px;width:26px;height:25px;padding:0;justify-content:center;color:#515761;opacity:0;pointer-events:none}
+.projectWrap:is(:hover,:focus-within) .newSession{opacity:1;pointer-events:auto}
+.projectWrap:is(:hover,:focus-within) small{visibility:hidden}
+.newSession:hover{background:#d9dce2;color:#15171b}
+.formatRow{flex-wrap:wrap}.timeFields{display:flex;gap:7px;max-width:100%;overflow:auto;padding:3px}
+.timeField{display:flex;align-items:center;gap:6px;background:white;border:1px solid #dcdde2;border-radius:8px;padding:5px 6px;white-space:nowrap;cursor:grab;user-select:none}
+.timeField.dragTarget{border-color:#5684cb;background:#edf3ff}
+.timeField .grip{color:#888e96;font-size:17px;line-height:1}
+.timeField label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.timeField input[type=checkbox]{appearance:auto;accent-color:#292a2e;margin:0;width:14px;height:14px;padding:0}
+.timeField input:before{display:none}
+.timeField button{font:600 12px "Segoe UI";border-radius:5px;padding:4px 5px;color:#838891;text-decoration:line-through}
+.timeField button[aria-pressed=true]{background:#edf0f4;color:#373c46;text-decoration:none}
+.timeField button[aria-pressed=mixed]{text-decoration:none;background:#fff1d4}
+#menu,#subMenu{position:fixed;z-index:4;width:min(176px,calc(50vw - 5px));padding:3px;background:#fcfcfc;border:1px solid #dddde0;border-radius:8px;box-shadow:0 5px 16px #1318201a,0 1px 3px #1318200b;max-height:calc(100vh - 10px);overflow:auto;scrollbar-width:thin;color:#1d1d1f}
+#subMenu{z-index:5}
+#menu button,#subMenu button{height:30px;width:100%;border-radius:5px;justify-content:space-between;padding:3px 11px;cursor:default;font-size:14px;white-space:nowrap}
+#menu hr{margin:4px -3px;border-color:#e6e6e8}
+#menu button:hover,#menu button[aria-expanded=true],#subMenu button:hover{background:#ededee}
+#menu button[aria-haspopup]::after{content:"";border:4px solid transparent;border-left:5px solid #848488;border-right:0}
+.row.contextTarget{background:#eeeef0}
+#shapes{display:grid;grid-template-columns:repeat(12,1fr)}
+#shapes button{width:100%;height:36px}
+#shapes svg{width:19px;height:19px}
+.colorPick{position:relative;display:inline-flex;align-items:center;gap:7px;cursor:pointer;white-space:nowrap}
+.colorPick:focus-within{outline:2px solid #5684cb}
+.colorPick span{width:19px;height:19px;border-radius:5px;border:1px solid #0002}
+.colorPick #picker{position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0;cursor:pointer}
+@media(max-width:540px){#shapes{grid-template-columns:repeat(9,1fr);gap:4px}#shapes button{height:30px}}
+.limitControls{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.limitControls select{min-width:116px;max-width:none}
+.limitControls input[type=number]{appearance:auto;background:white;border:1px solid #ddd;width:78px;height:34px;border-radius:7px;padding:4px 7px;cursor:text}
+.limitControls input[type=number]:invalid{border-color:#ba423d}
+#rangeSummary{border-top:1px solid #e3e3e3;padding:14px 0 16px}
+#counts{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0}
+#counts span{font-size:12px;background:white;border:1px solid #e2e3e6;border-radius:6px;padding:3px 8px;color:#515560}
+.moreRows{font-size:12px;color:#626b80;margin:2px 0 6px}
+button.moreRows.indent{margin-left:16px}
+.initialRule{display:flex;align-items:center;gap:6px;font-size:12px;color:#73757e;white-space:nowrap}
+.initialRule select{padding:6px 5px;background:#fff;color:#333;border:1px solid #dedfe3;border-radius:7px;font:13px "Segoe UI","Microsoft YaHei",sans-serif}
+@media(max-width:1080px){.projectLine .tools{width:100%;justify-content:flex-end;flex-wrap:wrap}.initialRule{margin-right:auto}}
+.runningCount{display:inline-flex;align-items:center;gap:5px;flex:none;color:#54698e;font-size:12px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.runningCount.idle{color:#858990}.runningCount.idle .spin{animation:none;border-color:#c7cbd2}
+.runningCount.textBadge{background:#e6effe;color:#345e9e;padding:1px 7px;border-radius:10px}
+.runningCount.textBadge.idle{background:#eceef1;color:#747983}
+#countModes .setting{flex-wrap:wrap}.runControls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#countModes select{max-width:100%;font-size:13px}#countModes .runningCount{margin-left:10px;vertical-align:middle}
+#unreadModes .setting{flex-wrap:wrap}#unreadModes select{max-width:100%;font-size:13px}
+.unreadMark{display:inline-flex;align-items:center;gap:4px;flex:none;white-space:nowrap;color:#2566bd;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.unreadMark.dot:before{content:"";width:7px;height:7px;background:var(--dot-color,#347fea);border-radius:50%;flex:none}
+.runControls .dotPicker{position:relative;display:grid;place-items:center;height:35px;width:35px;background:white;border:1px solid #dedfe3;border-radius:7px;cursor:pointer}
+.dotPicker:before{content:"";width:17px;height:17px;border-radius:50%;background:var(--paint);box-shadow:inset 0 0 0 1px #0002}
+.dotPicker:focus-within{outline:2px solid #5684cb}
+.dotPicker input[type=color]{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0}
+.unreadMark.pill{background:#e4efff;color:#205fb9;border-radius:10px;min-width:18px;padding:0 6px;justify-content:center;line-height:18px}
+.unreadMark.idle{color:#858990;background:transparent}.unreadMark.idle.dot:before{background:#c2c7cf}
+.unreadMark svg{width:15px;height:15px}.unreadTitle>.label{font-weight:650;color:#202632}
+#unreadModes .unreadMark{margin-left:10px;vertical-align:middle}
+.row>.label{min-width:0;flex-basis:0}
+.runControls{margin-left:auto;gap:6px}.runControls .timeField{font-size:13px}
+.runControls .timeField.dropHere{box-shadow:0 0 0 2px #7d9ccb}
+.runControls .timeField.fixed{cursor:default;border-color:transparent;background:none;color:#61656d}
+.runControls .markChoice{border:1px solid #dedfe3;background:white;min-height:35px;padding:4px 9px;font-size:13px}
+.runControls .markChoice[aria-pressed=true]{border-color:#6985ae;background:#edf3fc}
+#unreadModes .runControls .unreadMark{margin:0}
+.statusHint{padding:10px 0 13px;border-top:1px solid #e4e5e8;font-size:12px;color:#72767e}
+.runningCount.reverse,.unreadMark.reverse{flex-direction:row-reverse}
+.orderChip{cursor:grab;padding:6px 9px;font-size:12px}.orderChip:focus-visible{outline:2px solid #5684cb}.orderChip.dropHere{box-shadow:0 0 0 2px #7d9ccb}
+.toolbar .head[draggable=true]{cursor:grab}.toolbar .head[draggable=true]:active{cursor:grabbing}
+.toolbar .head.before,.toolbar .head.after{border-radius:5px}
+#sidebarGroupOptions .navSettingHint{padding:12px 0 13px;border-top:1px solid #e3e3e3}
+.navChoice{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}.navChoice button{border:1px solid #dedfe3;background:#fff;border-radius:7px;padding:5px 10px;font-size:12px;color:#515966}.navChoice button:hover{background:#f1f3f6}.navChoice button[aria-pressed=true]{background:#24262b;color:white;border-color:#24262b}
+.navPreviewWrap{display:flex;align-items:center;gap:22px;padding:16px 18px;border-top:1px solid #e3e3e3;background:#f7f9fc;border-radius:0 0 9px 9px}
+.navPreviewWrap>div:last-child{min-width:0}.navPreviewWrap strong{font-size:13px;color:#333b49}.navPreviewWrap p{margin:4px 0 0;font-size:12px;line-height:1.65;color:#747d8c}
+.miniRail{display:flex;flex-direction:column;align-items:flex-start;gap:var(--rail-gap,10px);width:72px;flex:none;padding:6px 8px;box-sizing:border-box}
+.miniBar{display:block;height:3px;width:var(--bar-length,17px);border-radius:99px;background:#9da7b7;opacity:.34;transform-origin:left center;transform:scaleX(var(--wave,1))}
+.navSettingHint{padding:10px 0 13px;font-size:12px;line-height:1.65;color:#757d8b}
+#chatScreen{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;background:#fbfcfe;color:#262c37}
+.chatTop{height:68px;display:flex;align-items:center;gap:12px;padding:0 clamp(16px,3vw,32px);background:white;border-bottom:1px solid #e7e9ee;flex:none}
+.chatTop .soft{font-size:12px;white-space:nowrap}.chatTop .badge{width:30px;height:30px;border-radius:8px;font-size:15px}
+.chatHeading{flex:1;min-width:0}.chatHeading strong{display:block;font-size:15px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chatHeading small{display:block;color:#7c8595;font-size:12px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chatBody{position:relative;flex:1;min-height:0;overflow:hidden}
+#chatScroll{height:100%;overflow-y:auto;overflow-x:hidden;padding:30px clamp(20px,6vw,72px) 34px 104px;scrollbar-width:thin;outline:none}
+#chatScroll:focus-visible{box-shadow:inset 0 0 0 2px #95b2dc}
+#chatThread{max-width:740px;margin:0 auto;display:flex;flex-direction:column;gap:34px}
+.turn{scroll-margin-top:24px;position:relative}
+.qCard{margin-left:auto;width:fit-content;max-width:88%;background:#eef2f8;border:1px solid #dfe7f2;border-radius:14px 14px 4px 14px;padding:11px 15px 12px;box-shadow:0 1px 2px #1b2a4310}
+.qWho{display:flex;justify-content:space-between;gap:18px;font-size:11px;color:#6d7e98;margin-bottom:4px}
+.qText{white-space:pre-wrap;line-height:1.65;font-size:14px;color:#283343}
+.aRow{display:flex;gap:11px;margin-top:16px;max-width:94%}
+.aMark{width:25px;height:25px;border-radius:7px;background:#e8eef9;color:#315b9c;display:grid;place-items:center;font-size:10px;font-weight:700;flex:none;margin-top:1px}
+.aBody{min-width:0;flex:1}.aWho{font-size:11px;color:#7e8797;margin-bottom:4px;display:flex;align-items:center;gap:7px}
+.liveTag{display:inline-flex;align-items:center;gap:4px;color:#2d68c2;font-weight:500}.liveTag .spin{width:9px;height:9px;border-width:1.3px}
+.aBody p{font-size:14px;line-height:1.8;color:#475162;margin:0 0 8px}.aBody p:last-child{margin-bottom:0}
+.turn.pulse .qCard{animation:turnPulse 1.15s ease-out}
+@keyframes turnPulse{0%{box-shadow:0 0 0 0 #3d7be580;border-color:#4e83d9;background:#e7f0ff}60%{box-shadow:0 0 0 8px #3d7be500;border-color:#81a9e6}100%{box-shadow:0 1px 2px #1b2a4310}}
+#turnRail{position:absolute;left:clamp(9px,2vw,24px);top:50%;transform:translateY(-50%);width:72px;max-height:calc(100% - 46px);overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:var(--rail-gap,10px);padding:14px 10px 14px 7px;z-index:3;scrollbar-width:none;box-sizing:border-box}
+#turnRail::-webkit-scrollbar{display:none}
+.turnBar{appearance:none;border:0;padding:0;margin:0;display:block;flex:none;height:3px;width:var(--bar-length,17px);border-radius:99px;background:#9da7b7;opacity:.34;cursor:pointer;transform-origin:left center;transform:scaleX(var(--wave,1));transition:transform .15s ease,opacity .15s ease,background-color .15s ease;position:relative}
+.turnBar::before{content:"";position:absolute;inset:-5px -18px -5px -5px}
+.turnBar:hover{opacity:.8}.turnBar.active{opacity:1;background:#27303d}.turnBar.running{opacity:1;background:#347fea}
+.turnBar:not(.active):not(.running):hover{background:#4b5a6d;opacity:1}
+.turnBar:focus-visible{outline:2px solid #4e7bc4;outline-offset:3px;opacity:1}
+#turnTip{position:absolute;left:96px;width:min(310px,calc(100% - 112px));z-index:4;background:white;border:1px solid #e0e4eb;border-radius:11px;box-shadow:0 8px 28px #1c2a3d24,0 1px 3px #1c2a3d12;padding:12px 14px;pointer-events:none;color:#333c4a}
+#turnTip small{display:block;font-size:11px;color:#7a8596;margin-bottom:5px;font-variant-numeric:tabular-nums}
+#turnTip strong{display:block;font-size:11.5px;color:#526780;font-weight:650;margin-bottom:2px}
+#turnTip p{margin:0 0 8px;font-size:12.5px;line-height:1.6;color:#2e3949;white-space:pre-wrap}
+#turnTip .tipQ{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:550}
+#turnTip .tipA{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:#5d6879;margin-bottom:0}
+#turnTip .tipRule{border-top:1px solid #edf0f4;margin:7px 0 8px}#turnTip .typing{color:#2e68c0;font-style:italic}
+.chatBody.railHidden #turnRail{display:none}.chatBody.railHidden #chatScroll{padding-left:clamp(20px,6vw,72px)}
+.chatFoot{flex:none;padding:10px clamp(20px,6vw,72px) 16px 104px;background:linear-gradient(#fbfcfe00,#fbfcfe 24%)}
+.chatBody.railHidden+.chatFoot{padding-left:clamp(20px,6vw,72px)}
+.composerMock{max-width:740px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 15px;border:1px solid #dce2ec;border-radius:12px;background:white;color:#8a94a5;font-size:13px;box-shadow:0 2px 9px #1c2d4710}
+.composerMock kbd{font:11px "Segoe UI";border:1px solid #e0e4eb;border-radius:4px;padding:1px 5px;color:#7d8797}
+@media(max-width:560px){.chatTop{height:60px;gap:8px;padding:0 12px}.chatTop .soft{padding:5px 7px}.chatHeading small{display:none}.qCard{max-width:100%}.aRow{max-width:100%}#chatScroll{padding-top:22px}.chatFoot{padding-bottom:12px}}
+.chatBody.compactNav #turnRail{left:6px;width:68px;padding:14px 4px 14px 5px}
+.chatBody.compactNav:not(.railHidden) #chatScroll{padding-left:82px;padding-right:14px}
+.chatBody.compactNav:not(.railHidden)+.chatFoot{padding-left:82px;padding-right:14px}
+.chatBody.compactNav #turnTip{left:76px;width:min(310px,calc(100% - 84px))}
+@media(prefers-reduced-motion:reduce){.turnBar{transition:none!important}.turn.pulse .qCard{animation:none!important;border-color:#4e83d9}}
+#bulkPanel{margin:5px 0 4px;padding:9px;border:1px solid #dbe4f0;background:#f0f5fc;border-radius:9px;display:flex;flex-direction:column;gap:8px}
+.bulkTop{display:flex;align-items:center;gap:6px;font-size:12px;color:#3a5274}.bulkTop strong{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bulkTop button{font-size:11.5px;padding:2px 6px;color:#2e5d9a;border-radius:5px;white-space:nowrap}.bulkTop button:hover{background:#e1ecfa}.bulkTop button:disabled{opacity:.4;cursor:default}
+.bulkActions{display:flex;flex-wrap:wrap;gap:4px}.bulkActions button{font-size:11.5px;padding:4px 7px;background:white;border:1px solid #d3ddea;border-radius:6px;color:#40546f;white-space:nowrap}
+.bulkActions button:hover:not(:disabled){background:#f7fbff;border-color:#a7bedb}.bulkActions button.danger{color:#b13a3a;border-color:#eccaca}.bulkActions button.danger:hover:not(:disabled){background:#fff4f4}.bulkActions button:disabled{opacity:.4;cursor:default}
+.selectMark{width:15px;height:15px;border:1.5px solid #a6b0bf;border-radius:4px;display:inline-block;flex:none;position:relative;background:white;box-sizing:border-box}
+.row.checked .selectMark{background:#2d6bd3;border-color:#2d6bd3}.row.checked .selectMark:after{content:"";position:absolute;left:3px;top:0;width:4px;height:8px;border:solid white;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.row.selecting:hover{background:#edf1f6}.row.selecting.checked{background:#ebf3ff;box-shadow:inset 0 0 0 1px #a9c3e8}.row.selecting.checked.selected{background:#e3efff;box-shadow:inset 0 0 0 1px #8eb3e5}
+.row.selecting .actions{display:none!important}
+.toolbar{position:relative}
+.pickBatch{position:absolute;top:4px;right:34px;width:26px;height:25px;padding:0;justify-content:center;color:#515761;opacity:0;pointer-events:none}
+.pickBatch svg{width:16px;height:16px}
+.projectWrap .pickBatch{right:35px}
+.toolbar.chatToolbar .newSession{right:35px;top:4px}
+.toolbar.chatToolbar .pickBatch{right:63px}
+.toolbar:is(:hover,:focus-within) .newSession,.toolbar:is(:hover,:focus-within) .pickBatch,.projectWrap:is(:hover,:focus-within) .newSession,.projectWrap:is(:hover,:focus-within) .pickBatch{opacity:1;pointer-events:auto}
+.toolbar:is(:hover,:focus-within) .head small,.projectWrap:is(:hover,:focus-within) small{visibility:hidden}
+.toolbar .head small,.projectWrap .project small{color:#848a95;font-weight:400;min-width:24px;text-align:right;font-variant-numeric:tabular-nums}
+.chatToolbar .head small,.projectWrap .project small{min-width:54px}
+.toolbar .head,.projectWrap .project{gap:7px;min-width:0}
+.head .runningCount,.project .runningCount,.head .unreadMark,.project .unreadMark{gap:4px;font-size:12px;font-weight:500}
+#list.batchView>:first-child{margin-top:0}
+#list.batchView #bulkPanel{position:sticky;top:0;z-index:2;margin:3px 0 6px}
+#list.batchView small{min-width:auto}
+.pickBatch:hover,.newSession:hover{background:#d9dce2;color:#15171b}
+#list.batchView .toolbar:is(:hover,:focus-within) .head small,#list.batchView .projectWrap:is(:hover,:focus-within) small{visibility:visible}
+#list.batchView .head .label,#list.batchView .project .label{padding-right:0}
+</style>
+<aside>
+<nav></nav>
+<div id="bar"><button id="scope" title="搜索范围：全部会话">⌕⌄</button><input id="q" placeholder="搜索会话标题" aria-label="搜索会话标题" autocomplete="off"><button id="clear" hidden title="清除搜索条件">×</button><button id="cc" title="区分大小写">Cc</button><button id="word" title="全词匹配">W</button><button id="regex" title="使用正则表达式">.*</button></div>
+<div id="msg"></div>
+<div id="bulkPanel" hidden>
+ <div class="bulkTop"><strong id="bulkCount">勾选要处理的会话</strong><button id="bulkSelectAll">全选</button><button id="bulkDone">完成</button></div>
+ <div class="bulkActions"><button data-bulk id="bulkRead">标为已读</button><button data-bulk id="bulkUnread">标为未读</button><button data-bulk id="bulkArchive">归档</button><button data-bulk id="bulkDelete" class="danger">删除</button></div>
+</div>
+<div id="list"></div>
+</aside>
+<main>
+<header>OPENCODE DESKTOP　 /　 DESIGN 33</header>
+<h1>会话分组与搜索</h1>
+<p>在左侧选择会话，或将鼠标移到项目名称上，点击「＋」新建会话。这里使用示例数据，刷新页面即可重置。</p>
+<div id="current"></div>
+<section><h2>运行中、未读与对话分组</h2>
+<p>「运行中」列出正在运行的会话，「未读」列出尚未查看的会话；同一条会话可以同时出现在两个分组中。「对话」集中显示未关联项目的会话，不再混入「最近」。</p>
+<div class="options"><button id="sidebarGroupsDemo">设置侧栏分组</button><button id="chatsDemo">设置「对话」分组</button></div>
+<p>三个分组都沿用与「最近」一致的会话行、悬停卡片、右键菜单和分组设置。可在设置中单独显示或隐藏「运行中」「未读」「最近」「对话」，或直接拖动侧栏分组标题调整顺序；「应用到」默认勾选所有分组，修改会同步生效，也可以取消部分分组后单独调整。鼠标移到「对话」标题上会出现「＋」，点击即可新建一条未关联项目的会话。</p>
+<p>设置页的「排序与显示」按分区管理，所有分区默认收起；点击分区标题展开设置，再次点击收起。说明页中的设置入口会自动展开并定位到对应分区。</p></section>
+<section><h2>批量管理会话</h2>
+<p>把鼠标移到「对话」「最近」「项目」「运行中」「未读」或任意项目名称上，点击悬停出现的「批量选择」图标，只在该分组内进入多选模式。每条会话前显示勾选框，点击整行即可勾选；进入时自动展开对应分组或项目，侧栏临时只显示该分组，避免同一会话在多个分组中重复出现。</p>
+<p>分组标题下方显示已选数量和操作按钮。「全选」只勾选当前列表中显示的会话。标为已读或未读后，未读数量会同步更新。归档和删除前会提示确认数量，删除后无法撤销。</p>
+<p>操作完成后清空已选并保持当前分组的批量模式，可继续处理下一批；点击「完成」退出并恢复完整侧栏。取消确认不改变选择。多选模式隐藏搜索栏，暂停会话/分组拖动、新建按钮和右键菜单，悬停信息仍可使用。</p></section>
+<section><h2>会话内问题导航</h2>
+<p>参考 ZCode 的问题导航：每条提问对应左侧竖轨上的一根横杆。滚动正文时横杆自动跟随当前提问，悬停查看问答摘要，点击平滑跳到对应轮次并高亮提问。</p>
+<div class="options"><button id="chatDemo">打开会话视图</button><button id="navDemo">设置会话导航</button></div>
+<p>OpenCode Desktop 插件可读取 Timeline.Turns，并用 Timeline.ScrollToMessage 跳转和高亮；目标位于更早的历史时由宿主自动翻页加载。演示为模拟数据和滚动，真实定位由宿主完成。</p></section>
+<section><h2>会话时间</h2>
+<p>智能格式默认在 30 天内显示「6 天前」这样的相对时间，超过后显示日期。可在设置页的「会话信息」中调整天数。将鼠标移到会话上可查看具体时间。</p>
+<div class="options"><button id="timeDemo">设置项目时间格式</button><button id="toggleDemo">隐藏项目时间行</button></div>
+<p>在「会话信息」中勾选要显示的时间，拖动调整顺序。点击 Aa 隐藏或显示「创建」「更新」字样。搜索结果沿用「最近」的设置。</p></section>
+<section><h2>01　分组设置与运行状态</h2>
+<p>「项目」标题汇总所有项目中正在运行的会话，每个项目单独计数。「最近」只统计项目内的运行中和未读会话，不包含「对话」中的无项目会话。折叠或筛选不会改变计数。</p>
+<div class="options"><button id="countDemo">设置运行状态显示</button></div>
+<p>后台会话完成后，蓝点表示有新回复。打开会话即可清除未读标记，也可以右键手动切换已读和未读。</p>
+<div class="options"><button id="finishOther">模拟后台会话完成</button><button id="unreadDemo">设置未读标记</button></div>
+<p>点击分组右侧的设置按钮，可调整会话排序、优先排序、会话信息和时间格式。拖动项目名称可以调整项目顺序。</p>
+<p>置顶会话始终排在最前。在设置页的「优先排序」中勾选「运行中」或「未读」，可让这些会话紧随其后。两项都勾选时，可拖动调整先后顺序。</p>
+<div class="options"><button id="sortDemo">打开项目排序</button><button id="run"></button><button id="iconsDemo">设置项目图标</button></div>
+<p>会话开始运行时，标题右侧会显示计时器。运行结束后计时器自动隐藏，下次从零开始。更多选项见「主页 → 设置 → 会话分组」。</p></section>
+<section><h2>02　项目、最近与对话</h2>
+<p>点击项目名展开或收起会话。同一条会话可以同时出现在项目和「最近」中，在任一处改名或归档，另一处也会同步。</p>
+<p>「最近」只收录项目内的近期会话；未关联项目的会话统一显示在「对话」分组中，也能在「运行中」和「未读」里按状态查看。默认最近更新的排在前面，找不到旧会话时可直接搜索标题。</p>
+<div class="options"><button id="rangeDemo">设置会话显示范围</button></div>
+<p id="rule"></p>
+<div class="options"><button id="reply">模拟当前会话收到回复</button><button id="reset">重置示例</button></div></section>
+<section><h2>03　快速筛选</h2>
+<p>输入标题关键词，点击放大镜选择搜索范围。每条会话只显示一次，右侧标明所属项目。按 Esc 返回分组列表。</p>
+<div class="options"><button id="java">试搜 Java</button><button id="example">试搜 IDEA|JDK</button></div>
+<p>Cc 区分大小写，W 匹配完整单词，.* 使用正则表达式。用 ↑ ↓ 选择会话，按 Enter 打开。</p></section>
+<section><h2>04　悬停与右键</h2>
+<p>将鼠标移到会话上，可查看完整标题、项目、目录和时间。右键打开菜单，移到带箭头的选项上即可展开子菜单。原型支持重命名、置顶、隐藏、归档和删除，其余操作仅供预览。</p></section>
+<section><h2>05　Desktop 接入建议</h2>
+<p>通过 AddSettingsPage 注册「会话分组」，按服务器和项目 ID 保存样式。运行计时优先采用宿主提供的本轮开始时间；缺失时从观察到启动的时刻计时，中途接入且起点未知时只显示转圈。创建时间、更新时间均不能替代运行起点。</p>
+<p>在现有 project-groups 的 sidebar.section 中扩展。以服务器和项目 ID 识别项目，以服务器和会话 ID 同步状态；仅有目录时先核对宿主项目映射，避免把默认目录误认成项目。项目清单应包含空项目。</p>
+<p>折叠、置顶和手动顺序写入插件 Store；新条目追加，失效 ID 忽略。刷新本页会重置演示。正式接入前需验证项目枚举、拖放事件、正则支持和悬浮层边界。现有插件依赖顶部固定高度，需检查缩放下是否遮挡原生按钮。拖动不可用时提供上移、下移。</p></section>
+</main>
+<section id="chatScreen" hidden aria-label="会话视图交互演示">
+<header class="chatTop"><button id="closeChat" class="soft">← 返回设计</button><span id="chatBadge"></span><div class="chatHeading"><strong id="chatTitle"></strong><small id="chatMeta"></small></div><button id="chatNavPrefs" class="soft">导航设置</button></header>
+<div id="chatBody" class="chatBody"><nav id="turnRail" aria-label="问题导航"></nav><div id="turnTip" role="tooltip" hidden></div><div id="chatScroll" tabindex="0" aria-label="示例会话正文"><div id="chatThread"></div></div></div>
+<footer class="chatFoot"><div class="composerMock"><span>继续向 OpenCode 提问…</span><kbd>Enter 发送</kbd></div></footer>
+</section>
+<div id="fly" hidden></div>
+<div id="home" hidden></div>
+<div id="settings" hidden><div id="prefs"></div><div id="pane"></div></div>
+<dialog id="editor" aria-labelledby="editTitle"></dialog>
+<div id="tip" hidden></div><div id="menu" hidden></div><div id="toast" hidden role="status"></div>
+<script>
+const $=id=>document.getElementById(id), esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const paths=['M12 5H4v15h15v-8M10 14l1-4 9-9 3 3-9 9z','M3 7h18v14H3zM6 3h12','M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2','M2 19V5h7l3 3h9v3M2 19l4-8h17l-4 8H2','M14 3l7 7-3 1-5 5v4l-9-9h4l5-5zM9 15l-6 6','M5 5l14 14M19 5L5 19']
+const icon=i=>`<svg viewBox="0 0 24 24"><path d="${paths[i]}"/></svg>`
+let batchMode=false,batchScope=null,batchViewBefore;const batchSelected=new Set()
+let timer,toastTimer,drag,active=0,scope=0,focusIndex=0,results=[]
+const clock=Date.now(),day=86400000
+const projects=['Default Project','OpenCode 插件','订单服务','新项目'],orders={p:[0,1,2,3],r:[]},closed=new Set(['p2','p3'])
+const data=['IDEA 数据库工具订阅限制','Multica 开发者智能体团队模式','Java 11 的 JavaScript 执行引擎','JDK 中 System.gc() 的执行流程','会话分组与搜索','侧栏主题适配','订单超时自动取消','Windows 环境变量配置','整理本周工作记录'].map((title,id)=>{
+ const p=[0,0,0,0,1,1,2,-1,-1][id]
+ ;(orders['p'+p]??=[]).push(id)
+ return {title,id,p,created:clock-[6,3,49,74,5,8,10,7,2][id]*day,updated:clock-[3000,42*60000,3600000,32*day,2*60000,62*60000,185*60000,12*60000,35*60000][id]}
+})
+const q=$('q'),list=$('list'),tip=$('tip'),menu=$('menu'),on=id=>$(id).classList.contains('on')
+const project=x=>projects[x.p]??'未关联项目',path=x=>x.p<0?'未指定目录':(x.p===0?'D:\\Users\\admin\\Documents\\':'D:\\Code\\')+project(x)
+const time=t=>new Date(t).toLocaleString('sv-SE'),recent=()=>data.filter(x=>!x.removed).sort((a,b)=>b.updated-a.updated).map(x=>x.id)
+orders.r=recent()
+function notify(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2100)}
+const subMenu=document.createElement('div')
+subMenu.id='subMenu';subMenu.hidden=true;document.body.append(subMenu)
+let subOwner,closeTimer
+function closeSub(){
+ clearTimeout(closeTimer)
+ subOwner?.setAttribute('aria-expanded','false')
+ subOwner=null;subMenu.hidden=true
+}
+function hide(){
+ clearTimeout(timer);closeSub()
+ document.querySelector('.contextTarget')?.classList.remove('contextTarget')
+ tip.hidden=menu.hidden=$('fly').hidden=true
+}
+subMenu.onmouseenter=()=>clearTimeout(closeTimer)
+menu.onscroll=closeSub
+window.addEventListener('resize',hide)
+function popup(el,x,y){el.hidden=false;el.style.left=Math.max(4,Math.min(x,innerWidth-el.offsetWidth-6))+'px';el.style.top=Math.max(4,Math.min(y,innerHeight-el.offsetHeight-6))+'px'}
+function add(parent,html,fn,cls=''){let b=document.createElement('button');b.innerHTML=html;b.className=cls;b.onclick=fn;parent.append(b);return b}
+;['新建会话','主页','搜索会话','自动化'].forEach((name,i)=>add(document.querySelector('nav'),icon(i)+name,()=>i===1?showHome():notify('原生入口 · '+name)))
+$('scope').innerHTML=icon(2)+'⌄'
+function openSub(b,items){
+ clearTimeout(closeTimer)
+ if(subOwner===b)return
+ closeSub();subOwner=b;b.setAttribute('aria-expanded','true')
+ subMenu.replaceChildren()
+ for(const [name,fn] of items)add(subMenu,name,()=>{hide();fn()})
+ subMenu.hidden=false
+ const m=menu.getBoundingClientRect(),r=b.getBoundingClientRect(),w=subMenu.offsetWidth
+ const left=m.right+w>innerWidth-4&&m.left>=w?m.left-w+1:m.right-1
+ popup(subMenu,left,r.top-4)
+}
+function choose(items,x,y){
+ hide();menu.replaceChildren()
+ for(const [name,action] of items){
+ if(!name){menu.append(document.createElement('hr'));continue}
+ const nested=Array.isArray(action)
+ const b=add(menu,name,()=>{if(nested)openSub(b,action);else{hide();action()}})
+ if(nested){
+ b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-expanded','false')
+ b.onmouseenter=()=>openSub(b,action)
+ b.onkeydown=e=>{if(e.key==='ArrowRight'){e.preventDefault();openSub(b,action);subMenu.firstChild.focus()}}
+ }else b.onmouseenter=()=>{clearTimeout(closeTimer);closeTimer=setTimeout(closeSub,160)}
+ }
+ popup(menu,x,y)
+}
+const scopes=['全部会话','当前项目','未关联项目']
+$('scope').onclick=()=>choose(scopes.map((s,i)=>[(i===scope?'✓　':'　　')+s,()=>{scope=i;$('scope').title='搜索范围：'+s;$('scope').classList.toggle('on',!!i);q.focus();render()}]),16,q.getBoundingClientRect().bottom+7)
+function toggle(x){x.pin=!x.pin;render()}
+function remove(x,kind){x.removed=kind;render();notify(kind+' · '+x.title)}
+function context(e,x){
+ e.preventDefault()
+ const demo=()=>notify('仅演示菜单，未调用 Desktop')
+ const entries=names=>names.map(n=>[n,demo])
+ choose([
+ ['重命名',()=>{let t=prompt('重命名会话',x.title);if(t?.trim())x.title=t.trim();render()}],
+ [x.pin?'取消置顶':'置顶',()=>toggle(x)],
+ ['添加到分组',entries(['新建分组…','项目','最近'])],
+ ['延后',entries(['1 小时后','明天上午','下周一'])],
+ [x.unread?'标记为已读':'标记为未读',()=>{x.unread=!x.unread;render()}],['静音',demo],[],
+ ['复制',entries(['会话 ID','会话标题',...(x.p<0?[]:['项目 ID'])])],['导出…',demo],[],
+ ['关闭标签页',demo],['关闭其他标签页',demo],['关闭下方标签页',demo],
+ ['隐藏',[['收到回复前隐藏',()=>remove(x,'已隐藏')],['归档',()=>remove(x,'已归档')]]],[],
+ ['删除…',()=>{if(confirm('删除示例会话“'+x.title+'”？'))remove(x,'已删除')}]
+ ],e.clientX,e.clientY)
+ e.currentTarget.classList.add('contextTarget')
+}
+function movable(b,key,id){
+ b.draggable=true
+ b.ondragstart=e=>{hide();drag={key,id};e.dataTransfer.setData('text/plain',String(id));e.dataTransfer.effectAllowed='move'}
+ b.ondragover=e=>{
+ const cfg=key==='p'?config.projects:cfgForRow(key)
+ if(drag?.key!==key||drag.id===id||(key!=='p'&&(!!data[drag.id].pin!==!!data[id].pin||statusRank(data[drag.id],cfg)!==statusRank(data[id],cfg))))return
+ e.preventDefault();b.classList.remove('before','after');b.classList.add(e.clientY>b.getBoundingClientRect().top+b.offsetHeight/2?'after':'before')}
+ b.ondragleave=()=>b.classList.remove('before','after')
+ b.ondrop=e=>{e.preventDefault();if(drag?.key!==key||!b.matches('.before,.after'))return
+ const a=orders[['running','unread','chats'].includes(key)?'r':key];a.splice(a.indexOf(drag.id),1);a.splice(a.indexOf(id)+Number(b.classList.contains('after')),0,drag.id);drag=null;render()}
+ b.ondragend=()=>{drag=null;list.querySelectorAll('.before,.after').forEach(el=>el.classList.remove('before','after'))}
+}
+const names=['文件夹','代码','立方体','闪电','终端','星标','分支','书签']
+paths.push('M4 8h6M14 8h6M4 16h10M18 16h2M14 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 16a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+ paths[4],'M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16','M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10','M14 2L4 14h7l-1 8 10-12h-7z','M4 6l6 6-6 6M12 18h8','M12 2l3 7 7 .5-5.5 5 1.7 7-6.2-3.8-6.2 3.8 1.7-7-5.5-5L9 9z','M6 3v13M6 16Q18 16 18 8M6 16a3 3 0 1 0 .1 0M18 8a3 3 0 1 0 .1 0','M6 3h12v18l-6-4-6 4z')
+const extraIcons={
+ '数据库':'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
+ '服务器':'M3 3h18v7H3zM3 14h18v7H3zM6 6.5h1M6 17.5h1',
+ '云端':'M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8z',
+ '网页':'M3 4h18v16H3zM3 9h18M6 6.5h.1M9 6.5h.1',
+ '显示器':'M3 3h18v13H3zM12 16v5M7 21h10',
+ '手机':'M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2M11 18h2',
+ '芯片':'M5 5h14v14H5zM9 9h6v6H9zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3',
+ '机器人':'M5 7h14q2 0 2 2v10H3V9q0-2 2-2M12 7V3H9M8 12v2M16 12v2M1 12v3M23 12v3',
+ '图层':'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+ '应用':'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ '地球':'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0h20M12 2q-9 10 0 20 9-10 0-20',
+ '盾牌':'M12 2l8 3v7q0 6-8 10-8-4-8-10V5zM8 12l3 3 5-6',
+ '锁':'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+ '钥匙':'M14 13a6 6 0 1 0-3-3l-9 9v3h5v-3h3zM17 7h.2',
+ '工具':'M21 4l-5 5-2-2 5-5a6 6 0 0 0-8 8l-8 8a2 2 0 0 0 3 3l8-8a6 6 0 0 0 7-9z',
+ '实验':'M8 3h8M10 3v7L3 21h18l-7-11V3M7 15h10',
+ '火箭':'M7 13Q11 3 22 2q-1 11-11 15zM8 11H3l4-5h5M13 16v5l5-4v-5M7 17l-4 4M15 8a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
+ '对话':'M3 4h18v13H9l-6 5zM7 9h10M7 13h6',
+ '文档':'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6',
+ '书籍':'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+ '图片':'M3 3h18v18H3zM3 17l5-5 4 4 4-5 5 5M13 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+ '音乐':'M9 17V5l12-3v13M9 9l12-3M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0M21 15a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0',
+ '图表':'M3 3v18h18M8 16v-5M13 16V5M18 16V8',
+ '日历':'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M8 14h1M13 14h1M8 17h1',
+ '爱心':'M12 21 3 12C-1 5 7 0 12 7c5-7 13-2 9 5z',
+ '咖啡':'M3 9h14v6q0 5-5 5H8q-5 0-5-5zM17 10h2a3 3 0 0 1 0 6h-2M6 3v3M10 3v3M14 3v3',
+ '星光':'M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9M19 2v6M16 5h6'
+}
+for(const [name,d] of Object.entries(extraIcons)){names.push(name);paths.push(d)}
+const original=[[-1,'#895525'],[1,'#485EC3'],[2,'#148572'],[-1,'#77198F']]
+const styles=original.map(s=>s.slice())
+function ink(hex){
+ const [r,g,b]=hex.slice(1).match(/../g).map(h=>parseInt(h,16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4)
+ return .2126*r+.7152*g+.0722*b>.18?'#111':'#fff'
+}
+let showInitials=true
+const initialRules=projects.map(()=>0)
+const initialVisible=i=>initialRules[i]===0?showInitials:initialRules[i]===1
+function firstChar(name){return esc(Array.from(name.trim())[0]?.toUpperCase()??'')}
+function badge(i,[shape,color]=styles[i]){return `<span class="badge" style="--paint:${color};color:${ink(color)}">${shape===-1?(initialVisible(i)?firstChar(projects[i]):''):icon(8+shape)}</span>`}
+const palette=Array.from({length:100},(_,k)=>{
+ const h=Math.floor(k/4)*15,d=k%4,s=[.72,.83,.54,.64][d],l=[.47,.38,.38,.28][d]
+ return '#'+[0,8,4].map(n=>{const v=(n+h/30)%12;return Math.round(255*(l-s*Math.min(l,1-l)*Math.max(-1,Math.min(v-3,9-v,1)))).toString(16).padStart(2,'0')}).join('').toUpperCase()
+})
+function editIcon(i){
+ const d=$('editor'),name=projects[i]
+ let [shape,color]=styles[i]
+ d.innerHTML=`<h2 id="editTitle">编辑项目图标</h2><p>选择图案和底色，预览满意后点击「保存」。</p>
+ <div class="preview"><div id="sample"></div><div class="details"><strong>${name}</strong><small>${path({p:i})}</small><small>原始颜色　${styles[i][1]}</small></div></div>
+ <h3>图标样式</h3><div class="shapes" id="shapes"></div><h3>调色板</h3><div id="palette"></div>
+ <div class="custom"><label for="hex">自定义颜色</label><input id="hex" maxlength="7" spellcheck="false"><label class="soft colorPick"><span id="colorChip"></span>选择颜色<input type="color" id="picker" aria-label="选择颜色"></label><small id="error" role="status"></small></div>
+ <div class="foot"><button id="defaultIcon">恢复默认</button><button class="soft" id="cancel">取消</button><button class="primary" id="apply">保存</button></div>`
+ const hex=$('hex')
+ function preview(){
+ $('sample').innerHTML=badge(i,[shape,color])
+ $('picker').value=color;$('colorChip').style.background=color
+ Array.from($('shapes').children).forEach((b,k)=>b.classList.toggle('chosen',shape===k-1))
+ Array.from($('palette').children).forEach((b,k)=>{b.classList.toggle('chosen',color===palette[k]);b.textContent=color===palette[k]?'✓':''})
+ }
+ function useColor(value){
+ color=value;hex.value=value;$('apply').disabled=false;$('error').textContent='';preview()
+ }
+ ;[initialVisible(i)?'项目首字母':'纯色',...names].forEach((n,k)=>{
+ const b=add($('shapes'),k?icon(k+7):initialVisible(i)?firstChar(name):'■',()=>{shape=k-1;preview()});b.title=n;b.setAttribute('aria-label',n)
+ })
+ palette.forEach(c=>{const b=add($('palette'),'',()=>useColor(c));b.title=c;b.setAttribute('aria-label',c);b.style.background=c;b.style.color=ink(c)})
+ $('picker').oninput=e=>useColor(e.target.value.toUpperCase())
+ hex.oninput=()=>{
+ const v=hex.value.trim().replace(/^#/,'')
+ $('apply').disabled=!/^[\da-f]{6}$/i.test(v)
+ $('error').textContent=$('apply').disabled?'请输入六位色值，例如 #895525':''
+ if(!$('apply').disabled){color='#'+v.toUpperCase();preview()}
+ }
+ $('defaultIcon').onclick=()=>{shape=original[i][0];useColor(original[i][1])}
+ $('cancel').onclick=()=>d.close()
+ $('apply').onclick=()=>{styles[i]=[shape,color];d.close();render();drawProjects()}
+ useColor(color);d.showModal()
+}
+function drawProjects(){
+ const catalog=$('catalog'),term=$('filterText').value.trim().toLowerCase(),kind=$('kind').selectedIndex
+ catalog.replaceChildren()
+ projects.forEach((name,i)=>{
+ const [shape,color]=styles[i],dir=path({p:i})
+ const type=shape!==-1?3:initialVisible(i)?1:2
+ if(![name,dir,color].some(s=>s.toLowerCase().includes(term))||kind&&kind!==type)return
+ const row=document.createElement('div');row.className='projectLine'
+ row.innerHTML=`<div class="details"><strong>${name}</strong><small title="${dir}">${dir}</small><code><span class="dot" style="background:${color}"></span>${color} · ${shape<0?(initialVisible(i)?'首字母':'纯色'):names[shape]}</code></div>${badge(i)}`
+ const tools=document.createElement('div');tools.className='tools'
+ const rule=document.createElement('label');rule.className='initialRule'
+ rule.innerHTML='首字母<select><option>跟随全局</option><option>始终显示</option><option>始终隐藏</option></select>'
+ const select=rule.querySelector('select')
+ select.selectedIndex=initialRules[i]
+ select.setAttribute('aria-label',name+' · 首字母')
+ select.title=shape<0?'仅设置当前项目':'当前使用自定义图案，切回首字母样式后生效'
+ select.onchange=()=>{initialRules[i]=select.selectedIndex;render();drawProjects()}
+ tools.append(rule)
+ const reset=add(tools,'<svg viewBox="0 0 24 24"><path d="M20 11A8 8 0 1 0 19 16M20 5v6h-6"/></svg>',()=>{styles[i]=original[i].slice();render();drawProjects()},'restore')
+ reset.title='恢复默认图标';reset.setAttribute('aria-label','恢复默认图标 · '+name)
+ add(tools,icon(0)+'编辑图标',()=>editIcon(i),'soft')
+ row.append(tools);catalog.append(row)
+ })
+ $('iconTitle').textContent=`项目图标（${catalog.childElementCount}）`
+ $('resetFilter').disabled=!term&&!kind
+ if(!catalog.childElementCount)catalog.innerHTML='<div class="empty">未找到项目。试试其他关键词，或重置筛选。</div>'
+}
+function showHome(show=true){
+ hide()
+ const home=$('home')
+ home.hidden=!show;document.querySelector('main').hidden=show
+ document.querySelector('nav button:nth-child(2)').classList.toggle('selected',show)
+ if(!show)return
+ home.innerHTML=`<label>${icon(2)}<input placeholder="搜索会话"></label><div id="hp"><h2>项目</h2></div><div id="hs"></div>`
+ projects.forEach((n,i)=>add($('hp'),badge(i)+n,()=>{closed.delete('projects');closed.delete('p'+i);showHome(false);render()}))
+ $('hp').append(document.createElement('br'))
+ add($('hp'),icon(3)+'自动化',()=>notify('原生入口 · 自动化'))
+ add($('hp'),icon(7)+'设置',()=>openSettings('偏好设置'))
+ add($('hp'),'ⓘ　帮助',()=>notify('原生入口 · 帮助'))
+ add($('hp'),'←　返回设计说明',()=>showHome(false))
+ const input=home.querySelector('input')
+ input.oninput=()=>{
+ $('hs').innerHTML='<h2>最近会话</h2>'
+ for(const id of recent()){
+ const x=data[id]
+ if(x.title.toLowerCase().includes(input.value.toLowerCase()))add($('hs'),(x.p>=0?badge(x.p):icon(3))+`<span class="label">${esc(x.title)}</span>`,()=>openDemoSession(id))
+ }}
+ input.oninput()
+}
+const pluginPage='会话分组'
+function backToApp(){
+ $('settings').hidden=true
+ if(!$('chatScreen').hidden){
+ document.body.style.overflow='hidden';document.querySelector('aside').inert=true;document.querySelector('main').inert=true;$('home').inert=true;$('chatScreen').inert=false
+ }else{
+ document.body.style.overflow='';document.querySelector('aside').inert=false;document.querySelector('main').inert=false;$('home').inert=false;$('chatScreen').inert=false
+ if(!$('home').hidden)showHome()
+ }
+}
+function openSettings(page=pluginPage){
+ hide();$('settings').hidden=false;document.body.style.overflow='hidden'
+ document.querySelector('aside').inert=true;document.querySelector('main').inert=true;$('home').inert=true;$('chatScreen').inert=true
+ const h=$('prefs');h.replaceChildren()
+ add(h,'←　返回应用',backToApp)
+ h.insertAdjacentHTML('beforeend',`<label>${icon(2)}<input aria-label="搜索设置" placeholder="搜索"></label>`)
+ const links=['偏好设置','外观','通知','快捷键','提供商','模型','角色','扩展',pluginPage,'项目','工作区','服务器','配对','浏览器','OpenCode Go limits','实验','关于']
+ const symbols=[7,9,3,5,10,13,15,12,4,4,14,10,1,2,7,11,0]
+ const buttons=links.map((name,k)=>{
+ const mark=name===pluginPage?`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${extraIcons['图层']}"/></svg>`:icon(symbols[k])
+ const b=add(h,mark+name,()=>selectPage(name))
+ if(k===4)b.style.marginTop='17px'
+ return b})
+ h.querySelector('input').oninput=e=>buttons.forEach((b,k)=>b.hidden=!links[k].toLowerCase().includes(e.target.value.toLowerCase()))
+ function selectPage(name){
+ buttons.forEach((b,k)=>b.classList.toggle('selected',links[k]===name))
+ $('pane').scrollTop=0
+ if(name===pluginPage){pluginSettings();return}
+ $('pane').innerHTML=`<div><h1>${name}</h1><p>原生设置页示意</p></div>`
+ if(name==='偏好设置')$('pane').firstChild.innerHTML=`<h1>偏好设置</h1><p>自定义偏好、主题和默认行为</p><h2>常规</h2><div class="box">${[['布局','在侧边栏中以标签页或列表形式显示会话'],['语言','更改 OpenCode 的显示语言'],['新会话启动位置','选择新会话的启动位置'],['工作树','新会话使用项目的主检出'],['自动接受权限','无需询问即可批准权限请求。项目可在其设置中覆盖此选项。'],['显示智能体','在输入框中切换智能体。']].map(([n,t])=>`<div class="setting"><div>${n}<small>${t}</small></div></div>`).join('')}</div>`
+ }
+ selectPage(page)
+ buttons[links.indexOf(page)].scrollIntoView({block:'nearest'})
+}
+const targets=new Set(['projects','recent','running','unread','chats'])
+let lastCopy=null
+let settingsTab='display'
+const settingsTabs=[['display','排序与显示'],['icons','项目图标'],['nav','会话导航']]
+const settingsSectionIds=['sidebarGroupTitle','rulesTitle','countTitle','unreadTitle','rangeTitle','infoTitle']
+const collapsedSettingsSections=new Set(settingsSectionIds)
+function expandSettingsSection(...ids){
+ for(const id of ids)collapsedSettingsSections.delete(id)
+}
+function setupCollapsibleSettings(){
+ const panel=$('pane').querySelector('[data-panel="display"]')
+ if(!panel)return
+ for(const heading of [...panel.children].filter(el=>el.tagName==='H2')){
+  const key=heading.id
+  if(!settingsSectionIds.includes(key))continue
+  const nodes=[]
+  let cursor=heading.nextSibling
+  while(cursor&&!(cursor.nodeType===1&&cursor.tagName==='H2')){
+   const next=cursor.nextSibling;nodes.push(cursor);cursor=next
+  }
+  const section=document.createElement('section')
+  section.className='settingsSection';section.dataset.section=key
+  const body=document.createElement('div')
+  body.className='settingsSectionBody';body.id='section-'+key
+  const label=heading.textContent
+  const button=document.createElement('button')
+  button.type='button';button.className='sectionToggle'
+  button.innerHTML=`<span>${label}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`
+  button.setAttribute('aria-controls',body.id)
+  heading.replaceChildren(button)
+  heading.before(section)
+  section.append(heading,body)
+  nodes.forEach(node=>body.append(node))
+  function sync(){
+   const open=!collapsedSettingsSections.has(key)
+   button.setAttribute('aria-expanded',String(open))
+   body.hidden=!open
+  }
+  button.onclick=()=>{
+   if(collapsedSettingsSections.has(key))collapsedSettingsSections.delete(key)
+   else collapsedSettingsSections.add(key)
+   sync()
+  }
+  sync()
+ }
+}
+function pluginSettings(i=0){
+ const scroll=$('pane').scrollTop
+ $('pane').innerHTML=`<div><h1>会话分组</h1><p>调整侧栏排序与显示、项目图标，以及会话内的问题导航。</p>
+ <div id="tabs">${settingsTabs.map(([id,label])=>`<button data-tab="${id}" aria-pressed="${settingsTab===id}">${label}</button>`).join('')}</div>
+ <div data-panel="display" ${settingsTab==='display'?'':'hidden'}><h2 id="sidebarGroupTitle">侧栏分组</h2><div class="box" id="sidebarGroupOptions"></div><h2 id="rulesTitle">分组设置</h2><div class="box" id="rules"></div><h2 id="rangeTitle">会话显示范围</h2><div class="box" id="limits"></div><h2 id="infoTitle">会话信息</h2><div class="box" id="display"></div></div>
+ <div id="icons" data-panel="icons" ${settingsTab==='icons'?'':'hidden'}>
+ <div class="box" style="margin-top:22px"><label class="setting"><div>显示项目首字母<small>仅影响「跟随全局」的项目。关闭后只保留底色，自定义图案不受影响。</small></div><input id="initials" type="checkbox" aria-label="显示项目首字母" ${showInitials?'checked':''}></label></div>
+ <h2 id="iconTitle"></h2>
+ <div id="filters"><label class="find">${icon(4)}<input id="filterText" placeholder="搜索项目名称、路径或颜色" aria-label="搜索项目名称、路径或颜色"></label>
+ <select id="kind" aria-label="筛选图标"><option>全部项目</option><option>首字母</option><option>纯色</option><option>自定义图案</option></select><button class="soft" id="resetFilter">重置筛选</button></div>
+ <div id="catalog"></div></div>
+ <div id="navSettings" data-panel="nav" ${settingsTab==='nav'?'':'hidden'}><div class="box" style="margin-top:22px" id="navOptions"></div></div></div>`
+ $('tabs').onclick=e=>{const b=e.target.closest('button[data-tab]');if(!b)return;settingsTab=b.dataset.tab;pluginSettings();$('pane').scrollTop=0}
+ const groups=[...targets].map(k=>config[k])
+ const sourceName=[...targets][0]==='projects'?'项目内会话':sidebarGroupLabels[[...targets][0]]
+ $('rules').innerHTML=`<div class="setting"><div>应用到<small>默认应用到所有分组。修改会同步到所有已选分组；重新勾选会用「${sourceName}」的设置覆盖它。</small></div><div id="targets" role="group" aria-label="应用到"></div></div>`
+ if(lastCopy){
+  const {key,name,previous}=lastCopy
+  $('rules').insertAdjacentHTML('beforeend',`<div class="setting" role="status">已覆盖「${name}」的设置<button id="undoCopy">撤销覆盖</button></div>`)
+  $('undoCopy').onclick=()=>{
+   config[key]=previous;targets.delete(key);lastCopy=null
+   clearExpanded(new Set([key]));render();pluginSettings()
+   document.querySelector(`#targets input[value="${key}"]`).focus({preventScroll:true})
+  }
+ }
+ for(const [key,name] of [['projects','项目内会话'],['recent','最近'],['running','运行中'],['unread','未读'],['chats','对话']]){
+ const label=document.createElement('label')
+ label.innerHTML=`<input type="checkbox" value="${key}">${name}`
+ const input=label.firstChild
+ input.checked=targets.has(key)
+ input.onchange=()=>{
+ if(!input.checked&&targets.size===1){input.checked=true;label.title='至少选择一个分组';return}
+ if(input.checked){
+ const sourceKey=[...targets][0]
+ lastCopy={key,name,previous:config[key]}
+ config[key]=structuredClone(config[sourceKey])
+ targets.add(key);clearExpanded(new Set(['projects','recent','running','unread','chats']));render()
+ }else {targets.delete(key);lastCopy=null}
+ pluginSettings();document.querySelector(`#targets input[value="${key}"]`).focus({preventScroll:true})
+ }
+ $('targets').append(label)
+ }
+ function setting(box,title,desc,key,items,scopeGroups=groups){
+ const value=scopeGroups[0][key],mixed=scopeGroups.some(g=>g[key]!==value)
+ const label=document.createElement('label');label.className='setting'
+ label.innerHTML=`<div>${title}<small>${mixed&&!items?'设置不同 · ':''}${desc}</small></div>`
+ const control=document.createElement(items?'select':'input')
+ control.setAttribute('aria-label',title)
+ if(items){
+ items.forEach(t=>control.add(new Option(t)))
+ if(mixed){const diff=new Option('设置不同');diff.disabled=true;control.add(diff)}
+ control.selectedIndex=mixed?items.length:value
+ }else{control.type='checkbox';control.checked=!mixed&&value;control.indeterminate=mixed}
+ control.onchange=()=>{
+ if(box==='limits'||key==='sort')clearExpanded(targets)
+ for(const g of scopeGroups){
+ g[key]=items?control.selectedIndex:control.checked
+ if(key==='line'&&g.line&&!g.created&&!g.updated)g.created=g.updated=true
+ if(!g.created&&!g.updated)g.line=false
+ }
+ render();pluginSettings(i)
+ document.querySelector(`#${box} [aria-label="${title}"]`)?.focus({preventScroll:true})
+ }
+ label.append(control);$(box).append(label)
+ }
+ setting('rules','会话排序','选择「手动排序」后可拖动会话。','sort',sortNames)
+ const priorityLine=document.createElement('div')
+ priorityLine.className='setting'
+ const priorityKeys=['running','unread']
+ let priorityOrder=[]
+ for(const g of groups)for(const item of g.priority)if(!priorityOrder.includes(item))priorityOrder.push(item)
+ for(const item of priorityKeys)if(!priorityOrder.includes(item))priorityOrder.push(item)
+ const priorityMixed=groups.some(g=>g.priority.join(',')!==groups[0].priority.join(','))
+ priorityLine.innerHTML=`<div>优先排序<small>${priorityMixed?'设置不同。':''}置顶会话始终排在最前。两项都勾选时，可拖动调整顺序。</small></div><div class="runControls" id="priorityControls"></div>`
+ $('rules').append(priorityLine)
+ let priorityDrag=null
+ function applyPriorityOrder(next,focusKey){
+ for(const g of groups)g.priority=next.filter(item=>g.priority.includes(item))
+ clearExpanded(targets);render();pluginSettings()
+ if(focusKey)document.querySelector(`#priorityControls [data-priority="${focusKey}"] input`)?.focus({preventScroll:true})
+ }
+ const canReorder=groups.some(g=>g.priority.length>1)
+ priorityOrder.forEach((item,index)=>{
+ const chip=document.createElement('div');chip.className='timeField';chip.dataset.priority=item;chip.draggable=canReorder
+ chip.title=canReorder?'拖动调整优先顺序':'同时勾选运行中和未读后可调整顺序'
+ chip.innerHTML=`<span class="grip" aria-hidden="true">⠿</span><label><input type="checkbox">${priorityNames[item]}</label>`
+ const check=chip.querySelector('input'),enabled=groups.filter(g=>g.priority.includes(item)).length
+ check.checked=enabled===groups.length;check.indeterminate=enabled>0&&enabled<groups.length
+ check.setAttribute('aria-label','优先排序 · '+priorityNames[item])
+ check.onchange=()=>{
+ const desired=check.checked
+ for(const g of groups){
+ if(desired)g.priority=priorityOrder.filter(k=>k===item||g.priority.includes(k))
+ else g.priority=g.priority.filter(k=>k!==item)
+ }
+ clearExpanded(targets);render();pluginSettings()
+ document.querySelector(`#priorityControls [data-priority="${item}"] input`)?.focus({preventScroll:true})
+ }
+ function moveTo(destination,focus){
+ if(destination===index||destination<0||destination>=priorityOrder.length)return
+ const next=priorityOrder.slice(),[moved]=next.splice(index,1);next.splice(destination,0,moved)
+ applyPriorityOrder(next,focus?item:null)
+ }
+ chip.ondragstart=e=>{if(!canReorder){e.preventDefault();return}priorityDrag=index;e.dataTransfer.setData('text/plain',item);e.dataTransfer.effectAllowed='move'}
+ chip.ondragover=e=>{if(priorityDrag!==null&&priorityDrag!==index){e.preventDefault();chip.classList.add('dropHere')}}
+ chip.ondragleave=()=>chip.classList.remove('dropHere')
+ chip.ondragend=()=>{priorityDrag=null;document.querySelector('#priorityControls .dropHere')?.classList.remove('dropHere')}
+ chip.ondrop=e=>{e.preventDefault();if(priorityDrag===null)return;const from=priorityDrag;priorityDrag=null;const next=priorityOrder.slice(),[moved]=next.splice(from,1);next.splice(index,0,moved);applyPriorityOrder(next)}
+ chip.onkeydown=e=>{if(!canReorder||!e.altKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();moveTo(index+(e.key==='ArrowRight'?1:-1),true)}
+ $('priorityControls').append(chip)
+ })
+ $('rules').insertAdjacentHTML('afterend','<h2 id="countTitle">运行状态显示</h2><div class="box" id="countModes"></div>')
+ function runSetting(title,desc,cfg,modeKey,formatKey,type='running'){
+ const unread=type!=='running',session=type==='session',box=unread?'unreadModes':'countModes'
+ const line=document.createElement('div')
+ line.className='setting'
+ line.innerHTML=`<div>${title}<small>${desc}</small></div><div class="runControls"></div>`
+ const controls=line.lastChild
+ const colorKey=formatKey+'Color'
+ if(cfg[modeKey]!==2)line.firstChild.querySelector('small').before(unread?unreadIndicator(session?1:2,cfg[formatKey],'预览',session,cfg[colorKey]):runIndicator(2,cfg[formatKey],'预览'))
+ const prefix=(unread?'未读':'运行')+' · '+title+' · '
+ const style=cfg[formatKey]
+ const refresh=()=>{render();pluginSettings()}
+ function check(name,checked,change,draggable=false){
+ const chip=document.createElement('div')
+ chip.className='timeField'+(draggable?'':' fixed')
+ chip.innerHTML=(draggable?'<span class="grip" aria-hidden="true">⠿</span>':'')+`<label><input type="checkbox">${name}</label>`
+ const input=chip.querySelector('input')
+ input.checked=checked;input.setAttribute('aria-label',prefix+name)
+ input.onchange=()=>{change(input.checked);refresh()}
+ controls.append(chip);return chip
+ }
+ if(session){
+ ;['圆点','信封','文字'].forEach((name,index)=>{
+ const btn=add(controls,'',()=>{
+ if(cfg[modeKey]!==2&&cfg[formatKey]===index)cfg[modeKey]=2
+ else{cfg[formatKey]=index;if(cfg[modeKey]===2)cfg[modeKey]=0}
+ refresh()
+ },'markChoice')
+ btn.append(unreadIndicator(1,index,'预览',true,cfg[colorKey]))
+ if(index!==2)btn.append(name)
+ btn.setAttribute('aria-pressed',cfg[modeKey]!==2&&style===index)
+ btn.setAttribute('aria-label',prefix+name)
+ })
+ }else{
+ const keys=style.iconFirst?['icon','number']:['number','icon']
+ let from=null
+ function reorder(iconFirst){style.iconFirst=iconFirst;refresh()}
+ keys.forEach((key,index)=>{
+ const chip=check(key==='number'?'数量':unread?'圆点':'图标',style[key],enabled=>{
+ style[key]=enabled
+ if(!style.number&&!style.icon)cfg[modeKey]=2
+ else if(cfg[modeKey]===2)cfg[modeKey]=0
+ },true)
+ if(key==='number'){
+ const aa=add(chip,'Aa',()=>{style.text=!style.text;refresh()})
+ aa.setAttribute('aria-pressed',style.text)
+ aa.title=unread?'显示或隐藏「未读」文字':'显示或隐藏「运行中」文字'
+ aa.setAttribute('aria-label',prefix+aa.title);aa.disabled=!style.number
+ }
+ chip.draggable=true
+ chip.ondragstart=e=>{from=index;e.dataTransfer.setData('text/plain',key);e.dataTransfer.effectAllowed='move'}
+ chip.ondragover=e=>{if(from!==null&&from!==index){e.preventDefault();chip.classList.add('dropHere')}}
+ chip.ondragleave=()=>chip.classList.remove('dropHere')
+ chip.ondragend=()=>{from=null;controls.querySelector('.dropHere')?.classList.remove('dropHere')}
+ chip.ondrop=e=>{e.preventDefault();if(from!==null&&from!==index)reorder(!style.iconFirst)}
+ chip.onkeydown=e=>{if(e.altKey&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();reorder((key==='icon')===(e.key==='ArrowLeft'))}}
+ })
+ }
+ if(unread&&cfg[modeKey]!==2&&(session?style===0:style.icon)){
+ const picker=document.createElement('label')
+ picker.className='dotPicker';picker.title='选择未读圆点颜色'
+ picker.style.setProperty('--paint',cfg[colorKey])
+ const input=document.createElement('input')
+ input.type='color';input.value=cfg[colorKey];input.setAttribute('aria-label',prefix+'圆点颜色')
+ input.oninput=()=>{
+ cfg[colorKey]=input.value
+ picker.style.setProperty('--paint',input.value)
+ line.querySelectorAll('.unreadMark.dot').forEach(el=>el.style.setProperty('--dot-color',input.value))
+ render()
+ }
+ picker.append(input)
+ if(session)controls.firstChild.after(picker);else controls.append(picker)
+ }
+ if(cfg[modeKey]!==2)check(session?'显示已读':'显示 0',cfg[modeKey]===1,v=>cfg[modeKey]=v?1:0)
+ $(box).append(line)
+ }
+ runSetting('「项目」标题','汇总所有项目。',config.projects,'runningCount','runningStyle')
+ runSetting('项目名称旁','只统计当前项目。',config.projects,'itemCount','itemStyle')
+ runSetting('「最近」标题','只统计项目内的近期会话。',config.recent,'runningCount','runningStyle')
+ $('countModes').insertAdjacentHTML('afterend','<h2 id="unreadTitle">未读标记</h2><div class="box" id="unreadModes"></div>')
+ runSetting('「项目」标题','汇总所有项目的未读会话。',config.projects,'unreadCount','unreadStyle','group')
+ runSetting('项目名称旁','只统计当前项目。',config.projects,'unreadItem','unreadItemStyle','group')
+ runSetting('「最近」标题','只统计项目内的近期未读会话。',config.recent,'unreadCount','unreadStyle','group')
+ runSetting('项目内会话','后台运行完成后标记为未读。',config.projects,'unreadRow','unreadRowStyle','session')
+ runSetting('「最近」中的会话','搜索结果也使用此样式。',config.recent,'unreadRow','unreadRowStyle','session')
+ for(const id of ['countModes','unreadModes']){
+ const hint=document.createElement('div');hint.className='statusHint'
+ hint.textContent='拖动调整顺序，点击 Aa 切换文字。取消全部勾选可隐藏标记。'+(id==='unreadModes'?'点击色块更换圆点颜色。再次点击已选的会话样式可关闭标记。':'')
+ $(id).append(hint)
+ }
+ function rangeField(key,title,desc,values,unit){
+ const value=groups[0][key],mixed=groups.some(g=>g[key]!==value)
+ const line=document.createElement('div')
+ line.className='setting'
+ line.innerHTML=`<div>${title}<small>${desc}</small></div><div class="limitControls"><select aria-label="${title}"></select><input type="number" min="1" max="9999" step="1" required aria-label="自定义${title}" placeholder="${unit}" title="输入 1 至 9999 的整数，单位：${unit}"></div>`
+ const select=line.querySelector('select'),num=line.querySelector('input')
+ if(mixed){const opt=new Option('设置不同','mixed');opt.disabled=true;select.add(opt)}
+ select.add(new Option('不限','0'))
+ for(const n of values)select.add(new Option((unit==='天'?'近 ':'')+n+' '+unit,String(n)))
+ select.add(new Option(`自定义（${unit}）`,'custom'))
+ select.value=mixed?'mixed':value&&!values.includes(value)?'custom':String(value)
+ num.hidden=select.value!=='custom'
+ if(!num.hidden)num.value=value
+ function apply(n){
+ for(const cfg of groups)cfg[key]=n
+ clearExpanded(targets);render();previewRange()
+ }
+ select.onchange=()=>{
+ num.hidden=select.value!=='custom'
+ if(!num.hidden){num.value='';num.focus()}else apply(Number(select.value))
+ }
+ num.oninput=()=>{if(num.validity.valid)apply(num.valueAsNumber)}
+ num.onblur=()=>{if(!num.hidden&&!num.validity.valid){num.hidden=true;const n=groups[0][key];select.value=groups.some(g=>g[key]!==n)?'mixed':n&&!values.includes(n)?'custom':String(n);if(select.value==='custom'){num.value=n;num.hidden=false}}}
+ num.onkeydown=e=>{if(e.key==='Enter'&&num.reportValidity())num.blur()}
+ $('limits').append(line)
+ }
+ rangeField('updatedDays','更新时间','只显示这段时间内更新过的会话。',[1,3,7,14,30,60,90,180,365],'天')
+ rangeField('createdDays','创建时间','只显示这段时间内新建的会话。',[1,3,7,14,30,60,90,180,365],'天')
+ rangeField('maxRows','最多显示',targets.size===2?'每个项目单独计数，「最近」按整个列表计数。':targets.has('projects')?'每个项目分别保留排在最前面的会话。':'按当前顺序保留排在最前面的会话。',[3,5,10,20,30,50,100],'条')
+ setting('limits','始终显示置顶、运行中和未读的会话','这些会话不受时间限制，也不计入数量上限。','keep')
+ $('limits').insertAdjacentHTML('beforeend','<div id="rangeSummary"><strong>显示数量 / 会话总数</strong><div id="counts" aria-live="polite"></div><small>如果限定了两个时间范围，会话需同时符合这两个条件。未显示的会话仍可通过搜索找到。</small></div>')
+ previewRange()
+ setting('display','运行中显示耗时','在标题右侧实时计时，运行结束后隐藏实时计时。','duration')
+ setting('display','显示上次回复耗时','仅在未读会话旁显示，打开会话后隐藏。','unreadDuration')
+ setting('display','显示会话时间','在标题下方显示创建时间和更新时间。','line')
+ if(groups.some(g=>g.line)){
+ const mixedOrder=groups.some(g=>g.order!==groups[0].order)
+ $('display').insertAdjacentHTML('beforeend',`<div class="setting formatRow"><div>显示格式<small>${mixedOrder?'顺序不同。':''}拖动调整顺序，点击 Aa 显示或隐藏文字。</small></div><div class="timeFields" id="timeFields"></div></div>`)
+ const fields=[['created','创建'],['updated','更新']]
+ if(groups[0].order)fields.reverse()
+ let moving=null
+ function applyField(key,value){
+ for(const g of groups){
+ g[key]=value
+ if(!g.created&&!g.updated)g.line=false
+ }
+ render();pluginSettings()
+ }
+ fields.forEach(([key,name],index)=>{
+ const chip=document.createElement('div')
+ chip.className='timeField';chip.draggable=true
+ chip.innerHTML=`<span class="grip" title="拖动调整顺序" aria-hidden="true">⠿</span><label><input type="checkbox">${name}</label>`
+ const check=chip.querySelector('input')
+ check.checked=groups.every(g=>g[key])
+ check.indeterminate=!check.checked&&groups.some(g=>g[key])
+ check.onchange=()=>applyField(key,check.checked)
+ const tag=key+'Label',enabled=groups.every(g=>g[tag]),mixed=!enabled&&groups.some(g=>g[tag])
+ const btn=add(chip,'Aa',()=>applyField(tag,!enabled))
+ btn.title=`显示「${name}」文字标签`;btn.setAttribute('aria-label',btn.title)
+ btn.setAttribute('aria-pressed',mixed?'mixed':String(enabled))
+ chip.ondragstart=e=>{moving=index;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',key)}
+ chip.ondragover=e=>{if(moving!==null&&moving!==index){e.preventDefault();chip.classList.add('dragTarget')}}
+ chip.ondragleave=()=>chip.classList.remove('dragTarget')
+ chip.ondragend=()=>{moving=null;$('timeFields')?.querySelector('.dragTarget')?.classList.remove('dragTarget')}
+ chip.ondrop=e=>{e.preventDefault();if(moving!==null&&moving!==index)applyField('order',1-groups[0].order)}
+ chip.onkeydown=e=>{
+ if(!e.altKey||!['ArrowLeft','ArrowRight'].includes(e.key))return
+ e.preventDefault()
+ const dest=Number(e.key==='ArrowRight')
+ applyField('order',key==='created'?dest:1-dest)
+ $('timeFields').children[dest].querySelector('input').focus()
+ }
+ $('timeFields').append(chip)
+ })
+ setting('display','时间格式','智能模式会根据时间远近自动切换显示方式。','format',formats)
+ if(groups.some(g=>g.format===0)){
+ const line=document.createElement('div')
+ line.className='setting'
+ line.innerHTML=`<div>相对时间范围<small>仅用于智能格式，超过此范围显示具体日期。</small></div><label class="limitControls"><input id="relativeDays" type="number" aria-label="相对时间范围（天）" min="1" max="9999" step="1" required placeholder="设置不同" title="请输入 1 至 9999 的整数">天内</label>`
+ $('display').append(line)
+ const input=$('relativeDays')
+ const restore=()=>{input.value=groups.every(g=>g.relativeDays===groups[0].relativeDays)?groups[0].relativeDays:''}
+ restore()
+ input.oninput=()=>{
+ if(!input.validity.valid)return
+ groups.forEach(g=>g.relativeDays=input.valueAsNumber)
+ render();updatePreview()
+ }
+ input.onblur=restore
+ input.onkeydown=e=>{if(e.key==='Enter'&&input.reportValidity())input.blur()}
+ }
+ const preview=document.createElement('div')
+ preview.id='stampPreview';preview.setAttribute('aria-live','polite')
+ function updatePreview(){
+ preview.innerHTML='<strong>显示预览</strong>'
+ for(const key of targets){
+ const cfg=config[key],sample={created:clock-6*day,updated:clock-3600000}
+ preview.insertAdjacentHTML('beforeend',`<div><small>${sidebarGroupLabels[key]}</small><span>${cfg.line?stampText(cfg,sample,clock):'时间行已关闭'}</span></div>`)
+ }
+ }
+ updatePreview()
+ $('display').append(preview)
+ }
+ add($('display'),`恢复所选分组的默认设置（${targets.size}）`,()=>{for(const key of targets)Object.assign(config[key],defaults(key));clearExpanded(targets);render();pluginSettings(i)}).style.marginBottom='12px'
+ $('resetFilter').onclick=()=>{$('filterText').value='';$('kind').selectedIndex=0;drawProjects()}
+ $('initials').onchange=e=>{showInitials=e.target.checked;render();drawProjects()}
+ drawProjects()
+ drawSidebarGroupSettings()
+ drawNavSettings()
+ setupCollapsibleSettings()
+ $('pane').scrollTop=scroll
+}
+$('iconsDemo').onclick=()=>{settingsTab='icons';openSettings()}
+const sidebarGroupLabels={running:'运行中',unread:'未读',projects:'项目',recent:'最近',chats:'对话'}
+const sidebarGroupPrefs={running:true,unread:true,recent:true,chats:true,order:['running','unread','projects','recent','chats']}
+const navConfig={show:true,length:17,gap:10,preview:'qa'}
+let sectionDragKey=null
+function reorderSidebarSection(fromKey,toKey,after){
+ const order=sidebarGroupPrefs.order.slice(),from=order.indexOf(fromKey)
+ if(from<0||!order.includes(toKey)||fromKey===toKey)return
+ order.splice(from,1)
+ const target=order.indexOf(toKey)
+ order.splice(target+(after?1:0),0,fromKey)
+ sidebarGroupPrefs.order=order;render()
+}
+function movableSection(header,key){
+ if(batchMode)return
+ header.draggable=true;header.title='拖动调整分组顺序'
+ header.setAttribute('aria-label',(header.querySelector('.label')?.textContent||'')+' 分组，可拖动排序')
+ header.ondragstart=e=>{hide();sectionDragKey=key;e.dataTransfer.setData('text/plain',key);e.dataTransfer.effectAllowed='move'}
+ header.ondragover=e=>{
+ if(sectionDragKey===null||sectionDragKey===key)return
+ e.preventDefault();header.classList.remove('before','after');header.classList.add(e.clientY>header.getBoundingClientRect().top+header.offsetHeight/2?'after':'before')
+ }
+ header.ondragleave=()=>header.classList.remove('before','after')
+ header.ondrop=e=>{e.preventDefault();if(sectionDragKey===null||!header.matches('.before,.after'))return
+ const after=header.classList.contains('after'),from=sectionDragKey;sectionDragKey=null;reorderSidebarSection(from,key,after)}
+ header.ondragend=()=>{sectionDragKey=null;list.querySelectorAll('.head.before,.head.after').forEach(el=>el.classList.remove('before','after'))}
+}
+function drawSidebarGroupSettings(){
+ const box=$('sidebarGroupOptions');box.replaceChildren()
+ for(const [key,title,desc] of [['running','显示「运行中」分组','有会话正在运行时列在侧栏，和项目、最近使用相同的会话样式。'],['unread','显示「未读」分组','列出所有尚未查看的会话，打开会话后移出该分组。'],['recent','显示「最近」分组','只显示项目内的近期会话，不包含「对话」中的无项目会话。'],['chats','显示「对话」分组','集中显示未关联项目的会话，不再混入「最近」。']]){
+ const row=document.createElement('label');row.className='setting'
+ row.innerHTML=`<div>${title}<small>${desc}</small></div>`
+ const input=document.createElement('input');input.type='checkbox';input.checked=sidebarGroupPrefs[key];input.setAttribute('aria-label',title)
+ input.onchange=()=>{sidebarGroupPrefs[key]=input.checked;render();pluginSettings()}
+ row.append(input);box.append(row)
+ }
+ const orderRow=document.createElement('div');orderRow.className='setting';orderRow.style.flexWrap='wrap'
+ orderRow.innerHTML='<div>分组顺序<small>拖动调整侧栏中分组的先后，隐藏的分组保留位置。</small></div><div class="timeFields" id="sidebarOrder" role="group" aria-label="分组顺序"></div>'
+ const holder=orderRow.lastChild;let dragIndex=null
+ function commit(order,focusKey){
+ sidebarGroupPrefs.order=order;render();pluginSettings()
+ if(focusKey)document.querySelector(`#sidebarOrder [data-group="${focusKey}"]`)?.focus({preventScroll:true})
+ }
+ sidebarGroupPrefs.order.forEach((key,index)=>{
+ const chip=document.createElement('div');chip.className='timeField orderChip';chip.dataset.group=key;chip.tabIndex=0;chip.draggable=true
+ chip.innerHTML=`<span class="grip" aria-hidden="true">⠿</span>${sidebarGroupLabels[key]}`
+ chip.setAttribute('role','button');chip.setAttribute('aria-label','分组顺序 · '+sidebarGroupLabels[key])
+ chip.title='拖动调整分组顺序'
+ function move(dest){if(dest===index||dest<0||dest>=sidebarGroupPrefs.order.length)return;const next=sidebarGroupPrefs.order.slice(),[moved]=next.splice(index,1);next.splice(dest,0,moved);commit(next,key)}
+ chip.ondragstart=e=>{dragIndex=index;e.dataTransfer.setData('text/plain',key);e.dataTransfer.effectAllowed='move'}
+ chip.ondragover=e=>{if(dragIndex!==null&&dragIndex!==index){e.preventDefault();chip.classList.add('dropHere')}}
+ chip.ondragleave=()=>chip.classList.remove('dropHere')
+ chip.ondragend=()=>{dragIndex=null;holder.querySelector('.dropHere')?.classList.remove('dropHere')}
+ chip.ondrop=e=>{e.preventDefault();if(dragIndex===null)return;const next=sidebarGroupPrefs.order.slice(),[moved]=next.splice(dragIndex,1);next.splice(index,0,moved);dragIndex=null;commit(next)}
+ chip.onkeydown=e=>{if(!e.altKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();move(index+(e.key==='ArrowRight'?1:-1))}
+ holder.append(chip)
+ })
+ box.append(orderRow)
+ const hint=document.createElement('div');hint.className='navSettingHint';hint.textContent='「运行中」「未读」「最近」「对话」可分别隐藏，「项目」始终显示。拖动上方选项或直接拖动侧栏的分组标题，都能调整分组顺序；隐藏的分组会保留位置。'
+ box.append(hint)
+}
+function drawNavSettings(){
+ const box=$('navOptions');box.replaceChildren()
+ const line=document.createElement('label');line.className='setting'
+ line.innerHTML='<div>显示会话导航<small>在会话左侧显示每条提问对应的横杆。</small></div>'
+ const toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=navConfig.show;toggle.setAttribute('aria-label','显示会话导航')
+ toggle.onchange=()=>{navConfig.show=toggle.checked;refreshNavUi();pluginSettings()}
+ line.append(toggle);box.append(line)
+ function choiceRow(title,desc,key,labels,values){
+ const row=document.createElement('div');row.className='setting'
+ row.innerHTML=`<div>${title}<small>${desc}</small></div><div class="navChoice" role="group" aria-label="${title}"></div>`
+ const group=row.lastChild
+ labels.forEach((label,k)=>{const b=add(group,label,()=>{navConfig[key]=values[k];refreshNavUi();pluginSettings()});b.setAttribute('aria-pressed',String(navConfig[key]===values[k]))})
+ box.append(row)
+ }
+ if(navConfig.show){
+ choiceRow('横杆长度','当前或悬停的提问会进一步拉长。','length',['短','标准','长'],[12,17,22])
+ choiceRow('横杆间距','提问很多时，紧凑间距能容纳更多横杆。','gap',['紧凑','标准','宽松'],[7,10,14])
+ choiceRow('悬停预览','鼠标停在横杆上时显示的提问和回答摘要。','preview',['问答','仅提问','关闭'],['qa','question','off'])
+ const wrap=document.createElement('div');wrap.className='navPreviewWrap'
+ wrap.innerHTML='<div class="miniRail" aria-hidden="true"></div><div><strong>效果预览</strong><p>当前提问最长，相邻两根依次变短。滚动正文时高亮跟随；运行中的最后一问保持高亮。</p></div>'
+ const railEl=wrap.querySelector('.miniRail');railEl.style.setProperty('--bar-length',navConfig.length+'px');railEl.style.setProperty('--rail-gap',navConfig.gap+'px')
+ for(let k=0;k<9;k++){
+ const b=document.createElement('span');b.className='miniBar';const dist=Math.abs(k-3)
+ b.style.setProperty('--wave',dist===0?2.6:dist===1?1.7:dist===2?1.25:1)
+ b.style.opacity=k===3||k===8?1:dist<3?.76:.34
+ if(k===3)b.style.background='#27303d';if(k===8){b.style.background='#347fea';b.style.opacity=1}
+ railEl.append(b)
+ }
+ box.append(wrap)
+ }
+ const hint=document.createElement('div');hint.className='navSettingHint'
+  hint.textContent='点击横杆会跳到对应提问并短暂高亮。打开更早的历史轮次时，Desktop 通过 Timeline.ScrollToMessage 自动翻页加载。窄屏使用紧凑导航布局。'
+ box.append(hint)
+}
+const sortNames=['手动排序','最早创建的在前','最近创建的在前','最早更新的在前','最近更新的在前']
+const priorityNames={running:'运行中',unread:'未读'}
+const statusStyle=iconFirst=>({number:true,icon:true,text:false,iconFirst})
+const defaults=()=>({sort:0,priority:[],runningCount:0,itemCount:0,runningStyle:statusStyle(true),itemStyle:statusStyle(true),
+ unreadCount:0,unreadStyle:statusStyle(true),unreadItem:0,unreadItemStyle:statusStyle(true),unreadRow:0,unreadRowStyle:0,
+ unreadStyleColor:'#347fea',unreadItemStyleColor:'#347fea',unreadRowStyleColor:'#347fea',
+ duration:true,unreadDuration:true,line:true,created:true,updated:true,format:0,relativeDays:30,createdLabel:true,updatedLabel:true,order:0,updatedDays:0,createdDays:0,maxRows:0,keep:true})
+const config={projects:defaults(),recent:defaults(),running:defaults(),unread:defaults(),chats:defaults()}
+function cfgKeyForList(k){return k.startsWith('p')?'projects':['r','s'].includes(k)?'recent':k}
+function cfgForRow(k){return cfgKeyForList(k)==='projects'?config.projects:config[cfgKeyForList(k)]}
+const formats=['智能','相对时间 · 6 天前','日期 · 2026-12-19','日期和时间 · 26-12-19 15:30']
+function formatStamp(t,mode,now=Date.now(),relativeDays=30){
+ if(!Number.isFinite(t))return '—'
+ const diff=Math.max(0,now-t)
+ if(mode===3)return time(t).slice(2,16)
+ if(mode===2||mode===0&&diff>relativeDays*day)return time(t).slice(0,10)
+ if(diff<1000)return '刚刚'
+ for(const [unit,name] of [[day,'天'],[3600000,'小时'],[60000,'分钟'],[1000,'秒']])
+ if(diff>=unit)return Math.floor(diff/unit)+' '+name+'前'
+}
+function stampText(cfg,x,now){
+ function describe(t,showLabel,verb){
+ const value=formatStamp(t,cfg.format,now,cfg.relativeDays)
+ if(!showLabel)return value
+ if(value==='—')return verb+'时间未知'
+ return value+(/^\d{2,4}-/.test(value)?' ':'')+verb
+ }
+ const fields=[cfg.created&&describe(x.created,cfg.createdLabel,'创建'),cfg.updated&&describe(x.updated,cfg.updatedLabel,'更新')]
+ if(cfg.order)fields.reverse()
+ return fields.filter(Boolean).join(' · ')
+}
+function updateStamp(el){
+ const cfg=config[el.dataset.group],x=data[el.dataset.id],now=Date.now()
+ const text=stampText(cfg,x,now)
+ if(el.textContent!==text)el.textContent=text
+}
+const fly=$('fly')
+function showOptions(key,anchor,open=false){
+ hide();fly.replaceChildren();fly.hidden=false
+ const cfg=config[key],r=anchor.getBoundingClientRect(),root=document.createElement('div'),sub=document.createElement('div')
+ fly.append(root,sub)
+ let pending,current
+ const fit=(pos,size,limit)=>Math.max(6,Math.min(pos,limit-size-6))+'px'
+ function collapse(){
+  clearTimeout(pending)
+  current?.setAttribute('aria-expanded','false')
+  current=null;sub.hidden=true
+ }
+ root.onscroll=collapse
+ sub.onmouseenter=()=>clearTimeout(pending)
+ function section(title,items){
+ const expand=()=>{
+ clearTimeout(pending)
+ if(fly.hidden||!root.isConnected||current===b)return
+ collapse();current=b;b.setAttribute('aria-expanded','true')
+ sub.replaceChildren();sub.hidden=false
+ for(const [text,checked,fn] of items)add(sub,text+(checked?' <span>✓</span>':''),()=>{fn();render()},checked?'on':'')
+ const box=root.getBoundingClientRect(),row=b.getBoundingClientRect()
+ const right=box.right+sub.offsetWidth<=innerWidth-6,left=box.left-sub.offsetWidth>=6
+ if(!right&&!left){
+  const back=add(sub,'‹ 返回分组设置',collapse)
+  sub.prepend(back)
+  sub.style.left=fit(box.left,sub.offsetWidth,innerWidth)
+  sub.style.top=fit(box.top,sub.offsetHeight,innerHeight)
+ }else{
+  sub.style.left=(right?box.right:box.left-sub.offsetWidth)+'px'
+  sub.style.top=fit(row.top-sub.firstElementChild.offsetTop-sub.clientTop,sub.offsetHeight,innerHeight)
+ }
+ }
+ const b=add(root,title,expand)
+ b.setAttribute('aria-expanded','false')
+ b.onmouseenter=()=>{clearTimeout(pending);pending=setTimeout(expand,current?180:100)}
+ b.onmouseleave=()=>clearTimeout(pending)
+ b.onfocus=expand
+ return expand
+ }
+ const sort=section(`会话排序 <small>${sortNames[cfg.sort]}　›</small>`,sortNames.map((n,k)=>[n,cfg.sort===k,()=>cfg.sort=k]))
+ const priorityLabel=cfg.priority.length?cfg.priority.map(item=>priorityNames[item]).join(' → '):'无'
+ section(`优先排序 <small>${priorityLabel}　›</small>`,[
+ ['运行中优先',cfg.priority.includes('running'),()=>quickPriority(cfg,'running')],
+ ['未读优先',cfg.priority.includes('unread'),()=>quickPriority(cfg,'unread')],
+ ['取消优先排序',!cfg.priority.length,()=>{cfg.priority=[];clearExpanded(new Set(['projects','recent','running','unread','chats']))}]
+ ])
+ function field(k){cfg[k]=!cfg[k];cfg.line=cfg.created||cfg.updated}
+ section('会话信息 <span>›</span>',[['运行中显示耗时',cfg.duration,()=>cfg.duration=!cfg.duration],['显示上次回复耗时',cfg.unreadDuration,()=>cfg.unreadDuration=!cfg.unreadDuration],['显示会话时间',cfg.line,()=>toggleLine(cfg)],['创建时间',cfg.created,()=>field('created')],['更新时间',cfg.updated,()=>field('updated')]])
+ const format=section('时间格式 <span>›</span>',formats.map((name,i)=>[i?name:`智能 · ${cfg.relativeDays} 天内显示相对时间`,cfg.format===i,()=>cfg.format=i]))
+ function command(label,fn){
+  const button=add(root,label,()=>{fn();render()})
+  button.onfocus=collapse
+  button.onmouseenter=()=>{clearTimeout(pending);pending=setTimeout(collapse,180)}
+  button.onmouseleave=()=>clearTimeout(pending)
+ }
+ if(key==='projects'){
+  root.append(document.createElement('hr'))
+  command('展开所有项目',()=>{closed.delete(key);orders.p.forEach(i=>closed.delete('p'+i))})
+  command('折叠所有项目',()=>{closed.delete(key);orders.p.forEach(i=>closed.add('p'+i))})
+ }
+ root.append(document.createElement('hr'))
+ command('恢复此分组的默认设置',()=>{Object.assign(cfg,defaults(key));clearExpanded(new Set([key]))})
+ sub.hidden=true
+ fly.style.left=fit(r.left,root.offsetWidth,innerWidth)
+ fly.style.top=fit(r.bottom,root.offsetHeight,innerHeight)
+ if(open==='time')format();else if(open)sort()
+}
+function toggleLine(cfg){cfg.line=!cfg.line;if(cfg.line&&!cfg.created&&!cfg.updated)cfg.created=cfg.updated=true}
+function quickPriority(cfg,item){
+ cfg.priority=cfg.priority.includes(item)?cfg.priority.filter(k=>k!==item):[...cfg.priority,item]
+ clearExpanded(new Set(['projects','recent','running','unread','chats']))
+}
+$('timeDemo').onclick=()=>showOptions('projects',$('timeDemo'),'time')
+$('toggleDemo').onclick=()=>{toggleLine(config.projects);render()}
+$('sortDemo').onclick=()=>showOptions('projects',$('sortDemo'),true)
+data[4].started=Date.now()-83000
+data[2].unread=data[7].unread=true
+data[2].lastDuration=83000
+data[7].lastDuration=4*60000+37000
+function openDemoSession(id){
+ active=id;data[id].unread=false
+ if(!$('home').hidden)showHome(false)
+ render()
+}
+function finishDemo(x){
+ if(x.removed&&x.removed!=='已隐藏')return
+ const finishedAt=Date.now()
+ if(x.started!==undefined)x.lastDuration=Math.max(0,finishedAt-x.started)
+ delete x.started;delete x.removed
+ x.updated=finishedAt
+ x.unread=x.id!==active||!$('home').hidden||!$('settings').hidden
+ render()
+}
+$('finishOther').onclick=()=>{
+ const others=data.filter(x=>x.id!==active&&(!x.removed||x.removed==='已隐藏'))
+ const x=others.find(x=>x.started)||others.find(x=>!x.unread)||others[0]
+ if(!x)return notify('没有其他可用会话')
+ finishDemo(x);notify('后台运行完成 · '+x.title)
+}
+$('unreadDemo').onclick=()=>{settingsTab='display';expandSettingsSection('unreadTitle');openSettings();$('unreadTitle').scrollIntoView({block:'center'})}
+function formatDuration(ms){
+ const n=Math.max(0,Math.floor(ms/1000))
+ return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].slice(n<3600?1:0).map(t=>String(t).padStart(2,'0')).join(':')
+}
+function elapsed(x){return formatDuration(Date.now()-x.started)}
+setInterval(()=>{
+ document.querySelectorAll('.elapsed').forEach(el=>el.textContent=elapsed(data[el.dataset.id]))
+ document.querySelectorAll('.stamp').forEach(updateStamp)
+},1000)
+$('run').onclick=()=>{const x=data[active];if(x.removed)return notify('请先选择可用会话');if(x.started)return finishDemo(x);delete x.lastDuration;x.unread=false;x.started=Date.now();render()}
+function sorted(a,cfg){
+ const field=cfg.sort<3?'created':'updated'
+ return a.filter(i=>!data[i].removed).sort((i,j)=>{
+ const x=data[i],y=data[j]
+ return Number(!!y.pin)-Number(!!x.pin)||statusRank(x,cfg)-statusRank(y,cfg)||(cfg.sort&&(x[field]-y[field])*(cfg.sort%2?1:-1))||0
+ })
+}
+function statusRank(x,cfg){
+ const i=cfg.priority.findIndex(item=>item==='running'?x.started:x.unread)
+ return i<0?cfg.priority.length:i
+}
+const expandedLists=new Set()
+function clearExpanded(keys){
+ for(const k of expandedLists){const groupKey=cfgKeyForList(k);if(keys.has(groupKey))expandedLists.delete(k)}
+}
+function statusListMembers(k){
+ return orders.r.filter(id=>{const x=data[id];if(!x||x.removed)return false;return k==='running'?!!x.started:!!x.unread})
+}
+function listBaseIds(k){
+ if(k==='running'||k==='unread')return statusListMembers(k)
+ if(k==='chats')return orders.r.filter(id=>data[id]&&!data[id].removed&&data[id].p<0)
+ if(k==='r')return orders.r.filter(id=>data[id]&&!data[id].removed&&data[id].p>=0)
+ return orders[k]??[]
+}
+function rangeFor(k,now=Date.now()){
+ const cfgKey=cfgKeyForList(k),cfg=config[cfgKey],statusList=k==='running'||k==='unread'
+ const all=sorted(listBaseIds(k),cfg)
+ let used=0
+ const visible=all.filter(id=>{
+ const x=data[id]
+ if(cfg.keep&&(x.pin||(!statusList&&(x.started||x.unread))))return true
+ if(cfg.updatedDays&&now-x.updated>cfg.updatedDays*day)return false
+ if(cfg.createdDays&&now-x.created>cfg.createdDays*day)return false
+ return !cfg.maxRows||used++<cfg.maxRows
+ })
+ return {all,visible}
+}
+function previewRange(){
+ const counts=$('counts');counts.replaceChildren()
+ function count(k,name){
+ const {all,visible}=rangeFor(k)
+ const item=document.createElement('span')
+ item.textContent=`${name}　${visible.length} / ${all.length}`
+ counts.append(item)
+ }
+ if(targets.has('projects'))orders.p.forEach(i=>count('p'+i,projects[i]))
+ for(const k of ['recent','running','unread','chats'])if(targets.has(k))count(k==='recent'?'r':k,sidebarGroupLabels[k])
+}
+function listRange(k,title,projectId){
+ const {all,visible}=rangeFor(k),more=all.length-visible.length
+ if(!more)expandedLists.delete(k)
+ const expanded=expandedLists.has(k),rows=expanded?all:visible
+ if(!group(k==='r'?'recent':k,title,more&&!expanded?`${visible.length}/${all.length}`:all.length,projectId))return
+ rows.forEach(id=>row(id,k))
+ if(!all.length)list.insertAdjacentHTML('beforeend','<small class="child">暂无会话</small>')
+ if(more)add(list,expanded?'恢复筛选':`显示全部 ${all.length} 条会话`,()=>{expanded?expandedLists.delete(k):expandedLists.add(k);render()},'moreRows'+(k.startsWith('p')?' indent':''))
+}
+$('rangeDemo').onclick=()=>{settingsTab='display';expandSettingsSection('rangeTitle');openSettings();$('rangeTitle').scrollIntoView({block:'start'})}
+$('countDemo').onclick=()=>{settingsTab='display';expandSettingsSection('countTitle');openSettings();$('countTitle').scrollIntoView({block:'center'})}
+function row(id,key,label){
+ const x=data[id],child=key.startsWith('p'),selected=id===active
+ const cfg=cfgForRow(key),checked=batchMode&&batchSelected.has(id)
+ const status=x.started?`${cfg.duration?`<span class="elapsed" data-id="${id}">${elapsed(x)}</span>`:''}<span class="spin" title="运行中"></span>`:id===1?'<span style="color:#9c3838" title="需要关注">ⓘ</span>':''
+ const mark=batchMode?'<span class="selectMark" aria-hidden="true"></span>':''
+ let b=add(list,mark+`<span class="label">${label??esc(x.title)}</span>`+(x.pin?icon(5):'')+status+(key==='s'?`<span class="meta">${project(x)}</span>`:'')+`<span class="actions"><span title="${x.pin?'取消置顶':'置顶'}">${icon(5)}</span><span title="收到回复前隐藏">${icon(6)}</span></span>`,()=>batchMode?toggleBatch(id):openDemoSession(id),'row'+(child?' child':'')+(selected?' selected':'')+(batchMode?' selecting':'')+(checked?' checked':''))
+ b.dataset.sessionId=String(id)
+ if(batchMode)b.setAttribute('aria-pressed',String(checked))
+ const showUnread=cfg.unreadRow===1||(cfg.unreadRow===0&&x.unread)
+ const showCompleted=cfg.unreadDuration&&!x.started&&x.unread&&Number.isFinite(x.lastDuration)
+ let lastMark=b.querySelector('.label')
+ if(showUnread){
+ const mark=unreadIndicator(x.unread?1:0,cfg.unreadRowStyle,x.title,true,cfg.unreadRowStyleColor)
+ lastMark.after(mark);lastMark=mark
+ if(x.unread)b.classList.add('unreadTitle')
+ }
+ if(showCompleted){
+ const done=document.createElement('span');done.className='completedDuration';done.dataset.id=id
+ done.textContent=`用时 ${formatDuration(x.lastDuration)}`
+ done.title=`本次运行用时 ${formatDuration(x.lastDuration)}`
+ lastMark.after(done)
+ }
+ if(cfg.line&&(cfg.created||cfg.updated)){
+ const stamp=document.createElement('span')
+ stamp.className='stamp'+(cfg.format===3?' compact':'')
+ stamp.dataset.id=id;stamp.dataset.group=cfgKeyForList(key)
+ updateStamp(stamp);b.classList.add('dated');b.append(stamp)
+ }
+ const [pin,close]=b.querySelectorAll('.actions span')
+ pin.onclick=e=>{e.stopPropagation();toggle(x)};close.onclick=e=>{e.stopPropagation();remove(x,'已隐藏')}
+ b.oncontextmenu=e=>{if(batchMode){e.preventDefault();return}context(e,x)}
+ b.onmouseenter=()=>{if(drag||!menu.hidden||!fly.hidden)return;clearTimeout(timer);timer=setTimeout(()=>{
+ tip.innerHTML=`${project(x)}<b>${esc(x.title)}</b>${path(x)}<hr>创建时间　${time(x.created)}<br>最近更新　${time(x.updated)}`
+ const r=b.getBoundingClientRect();popup(tip,r.right+8,innerWidth<610?r.bottom:r.top)},350)}
+ b.onmouseleave=()=>{clearTimeout(timer);tip.hidden=true}
+ if(key!=='s'&&!cfg.sort&&!batchMode)movable(b,key,id)
+ return b
+}
+function createDemoSession(p){
+ const id=data.length,now=Date.now(),key='p'+p
+ data.push({id,p,title:'新会话',created:now,updated:now})
+ ;(orders[key]??=[]).unshift(id)
+ orders.r.unshift(id);closed.delete(key);active=id
+ if(!rangeFor(key).visible.includes(id))expandedLists.add(key)
+ if(!$('home').hidden)showHome(false)
+ render()
+ list.querySelector('.child.selected')?.scrollIntoView({block:'nearest'})
+ notify('已在 '+projects[p]+' 新建示例会话')
+}
+function createDemoChat(){
+ const id=data.length,now=Date.now()
+ data.push({id,p:-1,title:'新对话',created:now,updated:now})
+ orders.r.unshift(id);closed.delete('chats');active=id
+ if(!rangeFor('chats').visible.includes(id))expandedLists.add('chats')
+ if(!$('home').hidden)showHome(false)
+ render()
+ list.querySelector('.row.selected')?.scrollIntoView({block:'nearest'})
+ notify('已在对话中新建示例会话')
+}
+function statusTotals(field){
+ const counts={projects:0,recent:0}
+ for(const x of data){
+ if(!x[field]||x.removed||x.p<0)continue
+ counts.recent++
+ counts.projects++
+ const key='p'+x.p
+ counts[key]=(counts[key]||0)+1
+ }
+ return counts
+}
+let totals,unreadTotals
+function unreadIndicator(n,style,title,session=false,color='#347fea'){
+ const el=document.createElement('span')
+ el.style.setProperty('--dot-color',color)
+ el.className='unreadMark'+(n?'':' idle')
+ el.title=session?(n?'未读':'已读'):`${title}：${n} 个未读会话`
+ el.setAttribute('aria-label',el.title)
+ if(session){
+ if(style===0)el.classList.add('dot')
+ if(style===1)el.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg>'
+ if(style===2){el.classList.add('pill');el.textContent=n?'未读':'已读'}
+ }else{
+ if(style.icon)el.classList.add('dot')
+ if(!style.iconFirst)el.classList.add('reverse')
+ if(style.number){
+ if(!style.icon||style.text)el.classList.add('pill')
+ el.textContent=style.text?`${n} 个未读`:String(n)
+ }
+ }
+ return el
+}
+function runIndicator(n,style,title){
+ const el=document.createElement('span')
+ el.className='runningCount'+(n?'':' idle')+(style.text&&style.number?' textBadge':'')+(style.iconFirst?' reverse':'')
+ el.title=`${title}：${n} 个会话正在运行`
+ el.setAttribute('aria-label',el.title)
+ if(style.number)el.textContent=style.text?`${n} 个运行中`:String(n)
+ if(style.icon)el.insertAdjacentHTML('beforeend','<span class="spin" aria-hidden="true"></span>')
+ return el
+}
+function group(key,title,count,projectId){
+ const fold=closed.has(key),isProject=projectId!=null
+ const parent=document.createElement('div')
+ parent.className=isProject?'projectWrap':'toolbar'+(key==='chats'?' chatToolbar':'');list.append(parent)
+ const b=add(parent,`<span class="arrow">›</span>${isProject?badge(projectId):''}<span class="label">${title}</span><small>${count}</small>`,()=>{fold?closed.delete(key):closed.add(key);render()},(isProject?'row project':'head')+(fold?' fold':''))
+ const statusGroup=key==='running'||key==='unread'||key==='chats'
+ const running=totals[key]||0
+ const mode=isProject?config.projects.itemCount:config[key].runningCount
+ if(!statusGroup&&(mode===1||(mode===0&&running))){
+ const format=isProject?config.projects.itemStyle:config[key].runningStyle
+ const indicator=runIndicator(running,format,title)
+ b.querySelector('small').before(indicator)
+ }
+ const unread=unreadTotals[key]||0
+ const unreadMode=isProject?config.projects.unreadItem:config[key].unreadCount
+ if(!statusGroup&&(unreadMode===1||(unreadMode===0&&unread))){
+ const style=isProject?config.projects.unreadItemStyle:config[key].unreadStyle
+ const color=isProject?config.projects.unreadItemStyleColor:config[key].unreadStyleColor
+ b.querySelector('small').before(unreadIndicator(unread,style,title,false,color))
+ }
+ const batchIcon='<svg viewBox="0 0 24 24"><path d="M4 6l1.5 1.5L8 5M11 7h9M4 12l1.5 1.5L8 11M11 13h9M4 18l1.5 1.5L8 17M11 19h9"/></svg>'
+ if(!isProject&&!batchMode){
+ const gear=add(parent,icon(7),e=>showOptions(key,e.currentTarget),'gear');gear.title=title+'分组设置';gear.setAttribute('aria-label',gear.title);movableSection(b,key)
+ if(key==='chats'){
+ const plus=add(parent,'<svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>',createDemoChat,'newSession')
+ plus.title='新建对话';plus.setAttribute('aria-label','新建对话')
+ }
+ const pick=add(parent,batchIcon,()=>startBatch(key),'pickBatch')
+ pick.title='批量选择';pick.setAttribute('aria-label',title+' · 批量选择')
+ }
+ b.setAttribute('aria-expanded',!fold)
+ if(isProject&&!batchMode){
+ movable(b,'p',projectId)
+ const plus=add(parent,'<svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>',()=>createDemoSession(projectId),'newSession')
+ plus.title='新建会话';plus.setAttribute('aria-label','在 '+title+' 新建会话')
+ const pick=add(parent,batchIcon,()=>startBatch('p'+projectId),'pickBatch')
+ pick.title='批量选择';pick.setAttribute('aria-label',title+' · 批量选择')
+ }
+ return !fold
+}
+function toggleBatch(id){
+ hide();batchSelected.has(id)?batchSelected.delete(id):batchSelected.add(id)
+ const y=list.scrollTop;render();list.scrollTop=y
+}
+function batchIds(){return [...batchSelected].filter(id=>data[id]&&!data[id].removed)}
+function batchScopeLabel(scope=batchScope){
+ if(!scope)return ''
+ if(/^p\d+$/.test(scope))return projects[Number(scope.slice(1))]||'项目'
+ return sidebarGroupLabels[scope]||''
+}
+function syncBatchUi(){
+ for(const id of [...batchSelected]){const x=data[id];if(!x||x.removed)batchSelected.delete(id)}
+ $('bar').hidden=batchMode;$('bulkPanel').hidden=!batchMode;list.classList.toggle('batchView',batchMode)
+ if(!batchMode)return
+ const visible=[...new Set([...document.querySelectorAll('#list .row.selecting')].map(el=>Number(el.dataset.sessionId)))]
+ const allSelected=visible.length>0&&visible.every(id=>batchSelected.has(id))
+ $('bulkCount').textContent=batchSelected.size?`${batchScopeLabel()} · 已选 ${batchSelected.size} 个会话`:`${batchScopeLabel()} · 选择要处理的会话`
+ $('bulkSelectAll').textContent=allSelected?'取消选择':'全选'
+ $('bulkSelectAll').disabled=!visible.length&&!batchSelected.size
+ $('bulkSelectAll').title=allSelected?'取消所有已选会话':visible.length?`选择当前分组中的 ${visible.length} 个会话`:'当前没有可选会话'
+ for(const button of document.querySelectorAll('#bulkPanel [data-bulk]'))button.disabled=!batchSelected.size
+}
+function startBatch(scope){
+ batchViewBefore={folded:[...closed],expanded:[...expandedLists],y:list.scrollTop}
+ hide();batchMode=true;batchScope=scope;batchSelected.clear()
+ if(scope==='projects'){closed.delete('projects');orders.p.forEach(i=>closed.delete('p'+i))}
+ else if(scope.startsWith('p')){closed.delete('projects');closed.delete(scope)}
+ else closed.delete(scope)
+ render();list.scrollTop=0
+}
+function exitBatch(){
+ if(!batchMode)return
+ batchMode=false;batchScope=null;batchSelected.clear()
+ closed.clear();batchViewBefore.folded.forEach(k=>closed.add(k))
+ expandedLists.clear();batchViewBefore.expanded.forEach(k=>expandedLists.add(k))
+ render();list.scrollTop=batchViewBefore.y;batchViewBefore=null
+}
+function batchSelectAll(){
+ const y=list.scrollTop
+ const visible=[...new Set([...document.querySelectorAll('#list .row.selecting')].map(el=>Number(el.dataset.sessionId)))]
+ if(visible.length&&visible.every(id=>batchSelected.has(id)))batchSelected.clear()
+ else visible.forEach(id=>batchSelected.add(id))
+ render();list.scrollTop=y
+}
+function batchMark(unread){
+ const ids=batchIds();if(!ids.length)return notify('请先选择会话')
+ for(const id of ids)data[id].unread=unread
+ batchSelected.clear();render();notify(`已标记 ${ids.length} 个会话为${unread?'未读':'已读'}`)
+}
+function batchRemove(kind){
+ const ids=batchIds();if(!ids.length)return notify('请先选择会话')
+ const question=kind==='已归档'?`归档选中的 ${ids.length} 个会话？归档后将不再显示在会话列表中。`:`删除选中的 ${ids.length} 个会话？此操作无法撤销。`
+ if(!confirm(question))return
+ for(const id of ids)data[id].removed=kind
+ batchSelected.clear();render();notify(`${kind==='已删除'?'已删除':'已归档'} ${ids.length} 个会话`)
+}
+function render(){
+ if(list.contains($('bulkPanel')))$('msg').after($('bulkPanel'))
+ hide();list.replaceChildren();results=[];const x=data[active]
+ $('current').innerHTML=`<small>当前会话　/　${project(x)}</small><strong>${esc(x.title)}</strong><small>${x.removed??'更新于 '+time(x.updated)}</small>`
+ $('run').textContent=x.started?'结束当前运行':'运行当前会话'
+ $('toggleDemo').textContent=(config.projects.line?'隐藏':'显示')+'项目内的会话时间'
+ const priorityText=key=>config[key].priority.length?'优先 '+config[key].priority.map(item=>priorityNames[item]).join(' → ')+'；':''
+ $('rule').textContent='项目内：'+priorityText('projects')+sortNames[config.projects.sort]+'　/　最近：'+priorityText('recent')+sortNames[config.recent.sort]
+ $('msg').textContent='';$('clear').hidden=!q.value&&!scope
+ if(batchMode){
+ totals=statusTotals('started');unreadTotals=statusTotals('unread')
+ if(batchScope==='projects'){
+ if(group('projects','项目',projects.length))orders.p.forEach(i=>listRange('p'+i,projects[i],i))
+ }else if(batchScope&&batchScope.startsWith('p')){
+ const i=Number(batchScope.slice(1));listRange(batchScope,projects[i],i)
+ }else if(batchScope==='recent')listRange('r','最近')
+ else if(batchScope)listRange(batchScope,sidebarGroupLabels[batchScope])
+ list.firstElementChild.after($('bulkPanel'))
+ syncBatchUi();return
+ }
+ if(q.value||scope){
+ let re
+ try{let s=on('regex')?q.value:q.value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
+ if(s&&on('word'))s='(?<![a-zA-Z0-9_])(?:'+s+')(?![a-zA-Z0-9_])'
+ re=new RegExp(s,on('cc')?'u':'iu')}catch{$('msg').textContent='正则表达式无效，请检查括号或转义。';return}
+ const matches=recent().filter(i=>(!scope||(scope===1?x.p>=0&&data[i].p===x.p:data[i].p<0))&&re.test(data[i].title))
+ list.innerHTML=`<div class="head" style="padding-left:10px">${scopes[scope]} · ${matches.length} 条结果</div>`
+ if(!matches.length)$('msg').textContent=scope===1&&x.p<0?'当前会话未关联项目，请切换到「全部会话」。':'未找到会话。试试其他关键词，或扩大搜索范围。'
+ for(let i of matches){let t=data[i].title,m=re.exec(t);results.push(row(i,'s',esc(t.slice(0,m.index))+'<mark>'+esc(m[0])+'</mark>'+esc(t.slice(m.index+m[0].length))))}
+ syncBatchUi()
+ return
+ }
+ totals=statusTotals('started');unreadTotals=statusTotals('unread')
+ for(const section of sidebarGroupPrefs.order){
+ if(section==='running'||section==='unread'){
+ if(!sidebarGroupPrefs[section])continue
+ listRange(section,sidebarGroupLabels[section])
+ }else if(section==='projects'){
+ if(group('projects','项目',projects.length))for(const i of orders.p)listRange('p'+i,projects[i],i)
+ }else if(section==='recent'){
+ if(!sidebarGroupPrefs.recent)continue
+ listRange('r','最近')
+ }else if(section==='chats'){
+ if(!sidebarGroupPrefs.chats)continue
+ listRange('chats','对话')
+ }
+ }
+ syncBatchUi()
+}
+$('bulkDone').onclick=exitBatch;$('bulkSelectAll').onclick=batchSelectAll
+$('bulkRead').onclick=()=>batchMark(false);$('bulkUnread').onclick=()=>batchMark(true)
+$('bulkArchive').onclick=()=>batchRemove('已归档');$('bulkDelete').onclick=()=>batchRemove('已删除')
+for(const id of ['cc','word','regex'])$(id).onclick=()=>{$(id).classList.toggle('on');q.focus();render()}
+q.oninput=()=>{focusIndex=0;render()}
+q.onkeydown=e=>{if(e.isComposing||!results.length)return
+ if(e.key==='Enter')results[focusIndex]?.click()
+ if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();focusIndex=(focusIndex+(e.key==='ArrowDown'?1:-1)+results.length)%results.length;results[focusIndex].focus();results[focusIndex].scrollIntoView({block:'nearest'})}}
+list.onkeydown=e=>{if(results.length&&['ArrowDown','ArrowUp'].includes(e.key)){focusIndex=results.indexOf(e.target);q.onkeydown(e)}}
+$('clear').onclick=()=>{q.value='';scope=0;$('scope').classList.remove('on');$('scope').title='搜索范围：全部会话';render();q.focus()}
+document.onkeydown=e=>{
+ if(!subMenu.hidden&&['Escape','ArrowLeft'].includes(e.key)){subOwner.focus({preventScroll:true});closeSub();return}
+ if(e.key==='Escape'&&!$('editor').open){if(!$('settings').hidden)backToApp();else if(!menu.hidden||!fly.hidden)hide();else if(!$('chatScreen').hidden)closeChat();else $('clear').click()}
+}
+document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target)&&!subMenu.contains(e.target)&&!fly.contains(e.target))hide()})
+list.onscroll=hide
+$('reset').onclick=()=>location.reload()
+$('reply').onclick=()=>{let x=data[active];if(x.removed&&x.removed!=='已隐藏')return notify('请先选择可用会话');delete x.removed;x.updated=Date.now();render();notify('已模拟收到回复')}
+for(const id of ['java','example'])$(id).onclick=()=>{$('clear').click();$('regex').classList.toggle('on',id==='example');q.value=id==='java'?'Java':'IDEA|JDK';q.oninput()}
+const navTurns=[
+ {time:'14:02',q:'帮我梳理一下会话分组插件的结构，后面准备加搜索和排序。',a:'主要逻辑在 project-groups 的 init.js，项目分组和过滤规则可以抽到 grouping.js，方便用普通 Node 测试。\n\n侧栏通过 sidebar.section 渲染，点击会话和右键菜单都调用宿主已有的 Sessions 服务。'},
+ {time:'14:08',q:'先把项目分组和最近会话做出来，未关联项目的会话放到哪里？',a:'项目按服务器和项目 ID 归组，没有项目归属的会话只放到「最近」，不再按目录猜测项目。\n\n「最近」也会收录项目里的近期会话，两处引用同一条会话，选中、重命名和归档状态保持同步。'},
+ {time:'14:16',q:'最近列表应该也包含项目里最近的会话吧？两条记录怎么同步？',a:'使用「服务器 + 会话 ID」作为唯一键，每个会话只有一份数据，项目和最近只是不同的展示视图。\n\n置顶、未读、运行状态都保存在同一条记录上，因此任意位置操作都会同步到另一处。'},
+ {time:'14:25',q:'拖动排序怎么做，项目和会话都能拖吗？',a:'项目名称始终可以拖动，项目内部的会话在手动排序时支持拖动。拖动只修改当前分组下的顺序记录。\n\n如果开启了时间排序或状态优先，就只允许在相同优先级内拖动，避免顺序看起来前后矛盾。'},
+ {time:'14:34',q:'右键菜单沿用原生风格，二级菜单鼠标移上去就要展开。',a:'菜单按会话操作、复制与导出、标签页、隐藏和删除分组，行高、圆角和阴影参考 Desktop 原生菜单。\n\n带箭头的选项在指针移入时展开子菜单，父菜单保持高亮，右侧空间不足时自动向左展开。'},
+ {time:'14:43',q:'鼠标悬停在会话上显示哪些信息比较合适？',a:'显示项目、完整标题、工作目录、创建时间和最近更新时间，足够判断这是哪一次会话。\n\n标题较长时在列表里省略，只在悬停卡片中完整展示，避免侧栏拥挤。'},
+ {time:'14:52',q:'再加一个按创建时间、更新时间排序的设置。',a:'提供手动排序、最早创建、最近创建、最早更新、最近更新五种方式，正序表示旧到新。\n\n切换排序不会覆盖手动顺序，切回手动排序时可以恢复之前拖动的结果。'},
+ {time:'15:04',q:'运行中的会话显示本次运行耗时，结束后自动隐藏。',a:'运行中在标题右侧显示计时器和转圈图标，每秒更新一次，超过一小时显示小时、分钟和秒。\n\n流式输出和收到回复都不会重置开始时间，只有真正结束并重新开始才归零。'},
+ {time:'15:15',q:'未读会话也保留本次运行耗时，打开后隐藏，这个单独配置。',a:'后台运行完成时记录最终耗时，未读会话标题右侧显示「用时 01:23」，已读后隐藏，不再继续计时。\n\n实时计时和未读完成耗时使用两个独立开关，可以按项目内会话和最近分别配置。'},
+ {time:'15:27',q:'项目图标支持首字母和自定义图案，另外加一个颜色选择器。',a:'图标编辑框提供首字母和数十种线性图案，并支持预设调色板、HEX 输入和系统取色器。\n\n文字颜色根据底色亮度自动选择黑色或白色，保证不同颜色下都清晰可读。'},
+ {time:'15:36',q:'项目图标可以跟随全局，也要能按项目单独覆盖。',a:'每个项目可以选择跟随全局、始终显示首字母或始终隐藏，隐藏时保留纯色底块。\n\n自定义图案拥有更高优先级，恢复默认图标不会改动该项目自己的首字母策略。'},
+ {time:'15:45',q:'显示范围按最近更新天数、创建天数和数量上限三个条件。',a:'三个条件分别设置，可以选不限、常用预设值或自定义数字；同时启用两个时间条件时需要同时满足。\n\n项目内每个项目独立计数，最近按合并后的列表计数，底部可以临时展开全部会话。'},
+ {time:'15:56',q:'时间显示成 6 天前这种，超过 30 天显示日期，天数要能改。',a:'每个字段按距当前时间分别格式化，不足一秒显示刚刚，其余按秒、分钟、小时和天向下取整。\n\n智能模式使用可配置的阈值天数，默认 30 天；超过阈值时显示本地日期，悬停可看完整时间。'},
+ {time:'16:08',q:'把时间行里创建和更新的显示顺序做成可拖动的。',a:'创建和更新显示在同一行，拖动横杆调整先后，也可以按 Alt 加左右方向键完成排序。\n\n每项可以独立开关，Aa 只控制文字标签，隐藏标签后仍然保留时间值。'},
+ {time:'16:22',q:'运行中、未读、项目、最近这些计数都做成行内多选，不要下拉框。',a:'数量和图标拆成可勾选、可拖动的小控件，Aa 控制运行中或未读文字，取消勾选即可隐藏。\n\n计数为 0 时可以保持隐藏，也可以勾选显示零；未读圆点还支持单独选择颜色。'},
+ {time:'16:52',q:'再加一个像 ZCode 的会话导航，点击横杆直接跳到对应提问。',a:'先接入 Timeline.Turns，把每轮用户提问映射成左侧横杆，并按当前可见消息同步高亮。\n\n接下来正在补充悬停问答预览、横杆长度和间距设置……',completed:false}
+]
+navTurns.forEach(turn=>{if(turn.completed===undefined)turn.completed=true})
+let navBars=[],activeTurn=navTurns.length-1,hoveredTurn=null,jumpingTo=null,jumpTimer=0,scrollQueued=false
+function buildChatThread(){
+ const thread=$('chatThread');thread.replaceChildren()
+ navTurns.forEach((turn,i)=>{
+ const article=document.createElement('article');article.className='turn';article.id='navTurn'+i
+ const live=turn.completed?'':'<span class="liveTag"><span class="spin"></span>正在回复</span>'
+ article.innerHTML=`<div class="qCard"><div class="qWho"><span>你</span><span>第 ${i+1} 问 · ${turn.time}</span></div><div class="qText">${esc(turn.q)}</div></div><div class="aRow"><div class="aMark">OC</div><div class="aBody"><div class="aWho">OpenCode ${live}</div>${turn.a.split('\n\n').map(p=>`<p>${esc(p)}</p>`).join('')}</div></div>`
+ thread.append(article)
+ })
+}
+function initTurnRail(){
+ const rail=$('turnRail');rail.replaceChildren();navBars=[]
+ navTurns.forEach((turn,i)=>{
+ const bar=document.createElement('button');bar.type='button';bar.className='turnBar'+(turn.completed?'':' running')
+ bar.setAttribute('aria-label',`第 ${i+1} 问：${turn.q}`)
+ bar.onclick=()=>jumpToTurn(i)
+ bar.onpointerenter=()=>{hoveredTurn=i;updateTurnRail();showTurnTip(i,bar)}
+ bar.onfocus=()=>{hoveredTurn=i;updateTurnRail();showTurnTip(i,bar)}
+ bar.onblur=()=>{if(hoveredTurn===i){hoveredTurn=null;$('turnTip').hidden=true;updateTurnRail()}}
+ rail.append(bar);navBars.push(bar)
+ })
+ rail.onpointerleave=()=>{hoveredTurn=null;$('turnTip').hidden=true;updateTurnRail()}
+ updateTurnRail()
+}
+function updateTurnRail(){
+ const rail=$('turnRail');if(!rail)return
+ rail.style.setProperty('--bar-length',navConfig.length+'px');rail.style.setProperty('--rail-gap',navConfig.gap+'px')
+ const anchor=hoveredTurn??activeTurn
+ navBars.forEach((bar,i)=>{
+ const d=Math.abs(i-anchor),wave=d===0?2.6:d===1?1.7:d===2?1.25:1
+ bar.style.setProperty('--wave',wave);bar.classList.toggle('active',i===activeTurn)
+ if(i===activeTurn)bar.setAttribute('aria-current','true');else bar.removeAttribute('aria-current')
+ })
+}
+function ensureRailVisible(index){
+ const rail=$('turnRail'),bar=navBars[index];if(!rail||!bar||rail.offsetParent===null)return
+ const pad=24,top=bar.offsetTop,bottom=top+bar.offsetHeight
+ if(top<rail.scrollTop+pad)rail.scrollTop=Math.max(0,top-pad)
+ else if(bottom>rail.scrollTop+rail.clientHeight-pad)rail.scrollTop=bottom-rail.clientHeight+pad
+}
+function setActiveTurn(index){
+ if(index===activeTurn){updateTurnRail();ensureRailVisible(index);return}
+ activeTurn=index;updateTurnRail();ensureRailVisible(index)
+}
+function syncActiveFromScroll(){
+ if($('chatScreen').hidden||jumpingTo!==null)return
+ const sc=$('chatScroll'),top=sc.getBoundingClientRect().top,mark=sc.scrollTop+Math.min(96,sc.clientHeight*.26)
+ let idx=0
+ navTurns.forEach((_,i)=>{const el=$('navTurn'+i);if(!el)return;const y=el.getBoundingClientRect().top-top+sc.scrollTop;if(y<=mark)idx=i})
+ if(sc.scrollTop+sc.clientHeight>=sc.scrollHeight-4)idx=navTurns.length-1
+ setActiveTurn(idx)
+}
+function jumpToTurn(index){
+ if($('chatScreen').hidden)return
+ const sc=$('chatScroll'),el=$('navTurn'+index);if(!el)return
+ clearTimeout(jumpTimer);jumpingTo=index;hoveredTurn=null;$('turnTip').hidden=true;setActiveTurn(index)
+ const target=Math.max(0,el.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-22)
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
+ el.classList.remove('pulse');void el.offsetWidth;el.classList.add('pulse');setTimeout(()=>el.classList.remove('pulse'),1250)
+ sc.scrollTo({top:target,behavior:reduce?'auto':'smooth'})
+ if(reduce){jumpingTo=null;syncActiveFromScroll()}
+ else jumpTimer=setTimeout(()=>{if(jumpingTo===index){jumpingTo=null;syncActiveFromScroll()}},750)
+}
+function clipPreview(text,n=220){const t=String(text).replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n)+'…':t}
+function showTurnTip(index,bar){
+ const tip=$('turnTip'),body=$('chatBody'),rail=$('turnRail')
+ if(!navConfig.show||navConfig.preview==='off'){tip.hidden=true;return}
+ const turn=navTurns[index],br=bar.getBoundingClientRect(),wr=body.getBoundingClientRect(),rr=rail.getBoundingClientRect()
+ const showAnswer=navConfig.preview==='qa'
+ const answer=showAnswer?`<div class="tipRule"></div><strong>回答</strong>`+(turn.completed?`<p class="tipA">${esc(clipPreview(turn.a))}</p>`:`<p class="tipA typing">助手正在回复…</p>`):''
+ tip.innerHTML=`<small>第 ${index+1} 问 · ${turn.time}</small><strong>提问</strong><p class="tipQ">${esc(clipPreview(turn.q))}</p>${answer}`
+ tip.hidden=false
+ tip.style.left=(rr.right-wr.left+10)+'px'
+ const top=Math.max(10,Math.min(br.top-wr.top+br.height/2-tip.offsetHeight/2,wr.height-tip.offsetHeight-10))
+ tip.style.top=top+'px'
+}
+function updateChatLayout(){
+ const body=$('chatBody');if(!body||$('chatScreen').hidden)return
+ body.classList.toggle('compactNav',body.clientWidth<440)
+ const hidden=!navConfig.show
+ body.classList.toggle('railHidden',hidden)
+ if(hidden){hoveredTurn=null;$('turnTip').hidden=true}
+ updateTurnRail()
+}
+function refreshNavUi(){
+ $('turnTip').hidden=true;hoveredTurn=null
+ if(!$('chatScreen').hidden){updateChatLayout();updateTurnRail()}
+}
+function openChat(){
+ hide()
+ if(!$('home').hidden)showHome(false)
+ $('chatScreen').hidden=false;$('chatScreen').inert=false;document.body.style.overflow='hidden'
+ document.querySelector('aside').inert=true;document.querySelector('main').inert=true;$('home').inert=true
+ $('chatBadge').innerHTML=badge(1);$('chatTitle').textContent=data[4].title
+ $('chatMeta').textContent=`${project(data[4])} · ${navTurns.length} 轮对话 · 点击左侧横杆跳转`
+ clearTimeout(jumpTimer);jumpingTo=null;hoveredTurn=null;activeTurn=navTurns.length-1;$('turnTip').hidden=true
+ refreshNavUi()
+ requestAnimationFrame(()=>{const sc=$('chatScroll');sc.scrollTop=sc.scrollHeight;activeTurn=navTurns.length-1;updateTurnRail();ensureRailVisible(activeTurn)})
+}
+function closeChat(){
+ clearTimeout(jumpTimer);jumpingTo=null;hoveredTurn=null;$('turnTip').hidden=true
+ $('chatScreen').hidden=true;$('chatScreen').inert=false;document.body.style.overflow=''
+ document.querySelector('aside').inert=false;document.querySelector('main').inert=false;$('home').inert=false
+}
+$('chatDemo').onclick=openChat;$('closeChat').onclick=closeChat
+$('sidebarGroupsDemo').onclick=()=>{settingsTab='display';expandSettingsSection('sidebarGroupTitle');openSettings();$('sidebarGroupTitle').scrollIntoView({block:'start'})}
+$('chatsDemo').onclick=()=>{targets.clear();targets.add('chats');settingsTab='display';expandSettingsSection('rulesTitle');openSettings();$('rulesTitle').scrollIntoView({block:'start'})}
+$('navDemo').onclick=()=>{settingsTab='nav';openSettings()}
+$('chatNavPrefs').onclick=()=>{settingsTab='nav';openSettings()}
+$('chatScroll').addEventListener('scroll',()=>{if(jumpingTo!==null||scrollQueued)return;scrollQueued=true;requestAnimationFrame(()=>{scrollQueued=false;syncActiveFromScroll()})},{passive:true})
+$('chatScroll').addEventListener('scrollend',()=>{if(jumpingTo!==null){clearTimeout(jumpTimer);jumpingTo=null;syncActiveFromScroll()}})
+if(window.ResizeObserver)new ResizeObserver(()=>updateChatLayout()).observe($('chatBody'))
+else window.addEventListener('resize',updateChatLayout)
+buildChatThread();initTurnRail()
+render()
+</script>
+</html>
