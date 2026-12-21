@@ -13,70 +13,158 @@ test('状态组快捷菜单和设置隐藏无效项，自定义页长只影响�
   assert.ok(!page().some(n=>['优先排序','运行小圈','未读标记','例外开关','已读也显示'].includes(n.text)))
   assert.equal(page().find(n=>n.label==='会话排序').value,'2')
   const max=page().find(n=>n.key==='unread-maxRows-control')
-  assert.deepEqual(max.children.map(n=>n.key),['unread-maxRows','unread-maxRows-presets'])
+  assert.ok(max.w<=80)
+  assert.ok(!page().some(n=>n.key==='unread-maxRows-presets'))
+  const row=page().find(n=>Array.isArray(n.children)&&n.children.some(x=>x?.key==='unread-maxRows-control'))
+  assert.deepEqual(row.children.map(n=>n.text),[undefined,'条'])
   assert.ok(!page().some(n=>n.kind==='select'&&n.label==='最多显示'))
   let field=page().find(n=>n.key==='unread-maxRows')
   assert.equal(field.editor.Text(),'5')
+  for(const bad of ['-5','5a',' 5','1.2','5中','1e3','+2','10000']){
+    field.editor.SetText(bad)
+    assert.equal(field.editor.Text(),'5')
+  }
   field.editor.SetText('0')
   field.onSubmit()
   assert.equal(app.prefs().config.unread.maxRows,5)
   field.editor.SetText('7')
+  assert.equal(app.prefs().config.unread.maxRows,7)
   field.onSubmit()
   assert.equal(app.prefs().config.unread.maxRows,7)
   assert.equal(app.prefs().config.chats.maxRows,5)
-  let presetMenu,picked='20'
-  app.services.Menu={OpenAsync:async spec=>{presetMenu=spec;return picked}}
-  await page().find(n=>n.key==='unread-maxRows-presets').onPress()
-  assert.equal(presetMenu.anchorKey,'unread-maxRows-presets')
-  assert.equal(presetMenu.label,'最多显示')
-  assert.deepEqual(presetMenu.items.map(x=>[x.id,x.title,x.checked]),[
-    ['5','5 条',false],['7','7 条',true],['10','10 条',false],['20','20 条',false],['50','50 条',false]
-  ])
-  assert.equal(app.prefs().config.unread.maxRows,20)
-  assert.equal(page().find(n=>n.key==='unread-maxRows').editor.Text(),'20')
-  picked='5'
-  await page().find(n=>n.key==='unread-maxRows-presets').onPress()
-  assert.equal(app.prefs().config.unread.maxRows,5)
-  assert.equal(page().find(n=>n.key==='unread-maxRows').editor.Text(),'5')
+  const step=key=>page().find(n=>n.key==='unread-maxRows-'+key).onPress()
+  step('up')
+  assert.equal(app.prefs().config.unread.maxRows,8)
+  step('down')
+  assert.equal(field.editor.Text(),'7')
+  field.editor.SetText('9999')
+  step('up')
+  assert.equal(field.editor.Text(),'9999')
+  field.editor.SetText('1')
+  step('down')
+  assert.equal(field.editor.Text(),'1')
   page().find(x=>x.text==='恢复默认').onPress()
   field=page().find(n=>n.key==='unread-maxRows')
   assert.equal(field.editor.Text(),'5')
 })
-test('时间范围可直接输入并在合并菜单选择，0表示不限',async()=>{
+test('更新时间和创建时间按天微调并即时保存，0 表示不限',async()=>{
   const app=fixture()
   await app.ready
   const page=()=>app.render('groups')
   page().find(n=>n.key==='section-4').onPress()
-  let menu,picked='0'
-  app.services.Menu={OpenAsync:async spec=>{menu=spec;return picked}}
-  const field=()=>page().find(n=>n.key==='recent-updatedDays')
-  assert.equal(field().editor.Text(),'0')
-  field().editor.SetText('12')
-  field().onSubmit()
-  assert.equal(app.prefs().config.recent.updatedDays,12)
-  assert.equal(field().editor.Text(),'12')
-  await page().find(n=>n.key==='recent-updatedDays-presets').onPress()
-  assert.equal(menu.anchorKey,'recent-updatedDays-presets')
-  assert.deepEqual(menu.items.map(x=>[x.id,x.title,x.checked]),[
-    ['0','不限',false],['1','1 天',false],['7','7 天',false],['12','12 天',true],
-    ['14','14 天',false],['30','30 天',false],['90','90 天',false]
-  ])
-  assert.equal(app.prefs().config.recent.updatedDays,0)
-  assert.equal(field().editor.Text(),'0')
-  picked=null
-  await page().find(n=>n.key==='recent-updatedDays-presets').onPress()
-  assert.equal(app.prefs().config.recent.updatedDays,0)
-  field().editor.SetText('12')
-  field().onSubmit()
-  assert.equal(app.prefs().config.recent.updatedDays,12)
-  field().editor.SetText('0')
-  field().onSubmit()
-  assert.equal(app.prefs().config.recent.updatedDays,0)
-  assert.equal(page().find(n=>n.key==='recent-relativeDays').placeholder,'天')
-  field().editor.SetText('10000')
-  field().onSubmit()
-  assert.equal(app.prefs().config.recent.updatedDays,0)
-  assert.equal(app.prefs().config.recent.createdDays,0)
+  for(const key of ['updatedDays','createdDays']){
+    const id='recent-'+key
+    const field=()=>page().find(n=>n.key===id).editor
+    const step=dir=>page().find(n=>n.key===id+'-'+dir).onPress()
+    assert.equal(field().Text(),'0')
+    field().SetText('90')
+    assert.equal(app.prefs().config?.recent?.[key]??0,90)
+    const row=page().find(n=>Array.isArray(n.children)&&n.children.some(x=>x?.key===id+'-control'))
+    assert.deepEqual(row.children.map(n=>n.text),[undefined,'天'])
+    assert.ok(!page().some(n=>n.key===id+'-presets'))
+    step('up')
+    assert.equal(field().Text(),'91')
+    for(const bad of ['10000','-1','1.2','3天','9e2'])field().SetText(bad)
+    assert.equal(field().Text(),'91')
+    field().SetText('9999')
+    step('up')
+    assert.equal(app.prefs().config.recent[key],9999)
+    field().SetText('1')
+    step('down')
+    step('down')
+    assert.equal(field().Text(),'0')
+    assert.equal(app.prefs().config.recent[key],0)
+  }
+})
+test('相对时间范围按天微调，最少 1 天',async()=>{
+  const app=fixture()
+  await app.ready
+  const page=()=>app.render('groups')
+  page().find(n=>n.key==='section-4').onPress()
+  const days=()=>page().find(n=>n.key==='recent-relativeDays').editor
+  assert.equal(days().Text(),'30')
+  days().SetText('17')
+  assert.equal(app.prefs().config.recent.relativeDays,17)
+  for(const [dir,value] of [['up',18],['down',17]]){
+    page().find(n=>n.key==='recent-relativeDays-'+dir).onPress()
+    assert.equal(app.prefs().config.recent.relativeDays,value)
+    assert.equal(days().Text(),String(value))
+  }
+  for(const invalid of ['0','10000','-5','1.2']){
+    days().SetText(invalid)
+    assert.equal(days().Text(),'17')
+    assert.equal(app.prefs().config.recent.relativeDays,17)
+  }
+})
+test('状态组标题仅提供相关配置，未读组同时收录待处理和错误并去重',async()=>{
+  const a=fixture({seed:{flags:{'local:a':{unread:true}}},beforeInit:s=>{
+    s.Sessions.List=()=>[{id:'a',serverId:'local',status:'waiting-question'},{id:'b',serverId:'local',status:'error'}]
+  }})
+  await a.ready
+  for(const id of ['a','b'])assert.equal(a.render().filter(n=>n.key==='unread-local:'+id).length,1)
+  const page=()=>a.render('groups')
+  for(const [i,key,keys] of [[1,'running',['running','projects']],[2,'unread',['unread','pending','error','projects']]]){
+    page().find(n=>n.key==='section-'+i).onPress()
+    const prefix='grip-'+key+'-headerSummary-'
+    assert.deepEqual(page().filter(n=>n.key?.startsWith(prefix)&&!n.key.slice(prefix.length).includes('-')).map(n=>n.key.slice(prefix.length)),keys)
+    assert.ok(!page().some(n=>n.text==='分组标题 · '+(i===1?'错误':'运行中')))
+    page().find(n=>n.key==='section-'+i).onPress()
+  }
+})
+test('空项目默认隐藏，开关同步项目行、总数和预览，恢复默认可撤销',async()=>{
+  const a=fixture({beforeInit:s=>{
+    const request=s.Server.RequestAsync
+    s.Server.RequestAsync=async(m,url)=>url==='/api/project'?{ok:true,json:[
+      {id:'p',canonical:'D:/demo'},{id:'q',canonical:'D:/empty'}]}:request(m,url)
+  }})
+  await a.ready
+  const page=()=>a.render('groups')
+  page().find(n=>n.key==='section-3').onPress()
+  const toggle=()=>page().find(n=>n.label==='显示没有会话的项目')
+  function check(show){
+    const nodes=a.render()
+    assert.equal(nodes.some(n=>n.key==='local:project:q'),show)
+    assert.equal(toggle().checked,show)
+    assert.equal(page().some(n=>n.text==='empty · 0 / 0'),show)
+    assert.ok(nodes.find(n=>n.key==='projects').children.some(n=>n?.key==='inline-summary'&&JSON.stringify(n).includes((show?'2':'1')+' 项目')))
+  }
+  check(false)
+  toggle().onChange({checked:true})
+  check(true)
+  page().find(n=>n.text==='恢复默认').onPress()
+  check(false)
+  page().find(n=>n.text==='撤销').onPress()
+  check(true)
+})
+test('五组显示顺序每项都有设置，项目和会话支持数量、文字和颜色',async()=>{
+  const a=fixture()
+  await a.ready
+  const page=()=>a.render('groups')
+  const get=key=>page().find(n=>n.key===key)
+  for(const [i,key] of ['running','unread','projects','recent','chats'].entries()){
+    const section='section-'+(i+1)
+    get(section).onPress()
+    for(const field of key==='projects'?['headerSummary','projectSummary']:['headerSummary']){
+      const prefix=key+'-'+field+'-'
+      const order=page().filter(n=>n.key?.startsWith('grip-'+prefix)).map(n=>n.key.slice(5+prefix.length)).filter(k=>!k.includes('-'))
+      assert.ok(order.length)
+      for(const k of order){
+        assert.ok(get('color-'+prefix+k),prefix+k)
+        assert.ok(get('grip-'+prefix+k+'-number'))
+        assert.ok(get('grip-'+prefix+k+'-text'))
+        assert.equal(!!get('grip-'+prefix+k+'-dot'),!['projects','sessions'].includes(k))
+      }
+    }
+    if(key==='projects'){
+      get('grip-projects-headerSummary-projects-text').children[0].children[1].onChange({checked:false})
+      get('color-projects-headerSummary-projects').onPress()
+      a.dialog().find(n=>n.key==='picker-hex').editor.SetText('#123456')
+      a.dialog().find(n=>n.key==='picker-save').onPress()
+      const stats=a.render().find(n=>n.key==='projects').children.find(n=>n?.key==='inline-summary')
+      assert.ok(stats.children.some(n=>n.children?.some(x=>x.text==='1'&&x.color==='#123456')))
+    }
+    get(section).onPress()
+  }
 })
 test('项目行隐藏待处理部件不会更改分组标题',async()=>{
   const app=fixture()
@@ -192,7 +280,9 @@ test('范围预览使用侧栏的隐藏和手动未读状态',async()=>{
   await a.ready
   for(const i of [2,3])a.render('groups').find(x=>x.key==='section-'+i).onPress()
   const page=a.render('groups')
-  assert.ok(page.some(x=>x.text==='demo · 0 / 0'))
+  assert.ok(page.some(x=>x.text==='暂无项目'))
+  page.find(n=>n.label==='显示没有会话的项目').onChange({checked:true})
+  assert.ok(a.render('groups').some(x=>x.text==='demo · 0 / 0'))
   assert.ok(page.some(x=>x.text==='未读 · 1 / 1'))
 })
 test('项目汇总与最近独立，支持拖动、隐藏和重置',async()=>{
@@ -228,7 +318,7 @@ test('会话状态在标题前并排显示，项目内使用项目行顺序和�
   const nodes=row(project)
   assert.ok(nodes.findIndex(n=>n.text==='Demo')>nodes.findIndex(n=>n.spin))
   assert.equal(icons('recent-local:a')[0].children[0].color,'#456789')
-  assert.deepEqual(icons('unread-local:a').map(n=>n.help),['运行中','未读','待处理'])
+  assert.deepEqual(icons('unread-local:a').map(n=>n.help),['未读','待处理'])
   assert.deepEqual(icons('chats-local:b').map(n=>n.help),['错误'])
   a.render('groups').find(n=>n.key==='section-3').onPress()
   const page=a.render('groups')
@@ -311,6 +401,22 @@ test('项目汇总标题显示项目数与项目内会话总数，并可在显�
   assert.ok(page().some(x=>x.text==='项目行 · 待处理'))
   assert.ok(page().some(x=>x.text==='项目行 · 错误'))
 })
+test('拖宽后分组和项目行恢复已配置的运行中、未读文字和完整总数',async()=>{
+  const parts={unread:['dot','number','text']}
+  const a=fixture({seed:{flags:{'local:a':{unread:true}},config:{
+    projects:{headerSummaryParts:parts,projectSummaryParts:parts}
+  }},beforeInit(s){
+    s.Sessions.List=()=>[{id:'a',serverId:'local',projectId:'p',busy:true}]
+  }})
+  await a.ready
+  const texts=key=>a.render().find(n=>n.key===key).children.find(n=>n?.key==='inline-summary')
+    .children.flatMap(n=>n.children?.map(x=>x.text).filter(Boolean)??[n.text])
+  assert.ok(!texts('projects').includes('1 运行中'))
+  a.setBounds('sidebar',{x:0,y:0,width:450,height:800})
+  a.setBounds('sidebarSections',{x:11,y:64,width:428,height:160})
+  assert.deepEqual(texts('projects'),['1 运行中','1 未读','1 项目','1 会话'])
+  assert.deepEqual(texts('local:project:p'),['1 运行中','1 未读','1 会话'])
+})
 test('未读圆点和数字紧邻非零统计，无外框，全零时不占位',async()=>{
   const a=fixture({seed:{flags:{'local:a':{unread:true,idle:0}}}})
   await a.ready
@@ -332,6 +438,40 @@ test('未读圆点和数字紧邻非零统计，无外框，全零时不占位',
   }
   a.render('groups').find(x=>x.key==='section-3').onPress()
   assert.ok(!a.render('groups').some(x=>x.text==='标题汇总已关闭'||x.text==='0 错误'))
+})
+test('五组各自只预览排序后的前十条，保留真实总数',async()=>{
+  const keys=['running','unread','projects','recent','chats']
+  const config=Object.fromEntries(keys.map(k=>[k,{maxRows:100}]))
+  const data=Array.from({length:24},(_,i)=>({id:String(i),title:'Sample '+i,projectID:i<12?'p':undefined,
+    time:{updated:i+1,busy:4,idle:2,viewed:1}}))
+  const a=fixture({seed:{config},beforeInit(s){
+    const read=s.Server.RequestAsync
+    s.Server.RequestAsync=async(m,p,...args)=>p.startsWith('/api/session?')?{ok:true,json:{data}}:read(m,p,...args)
+  }})
+  await a.ready
+  for(let i=1;i<=5;i++){
+    const toggle=()=>a.render('groups').find(n=>n.key==='section-'+i).onPress()
+    toggle()
+    const page=a.render('groups')
+    assert.equal(page.filter(n=>n.text?.startsWith('Sample ')).length,10,keys[i-1])
+    assert.ok(page.some(n=>n.text?.endsWith(' · 10 / '+(i<=2?24:12))),keys[i-1])
+    assert.equal(page.filter(n=>n.text==='...').length,1)
+    toggle()
+  }
+})
+test('项目分页预览跨项目共用十条，只有超出时才追加一行省略号',async()=>{
+  for(const count of [10,11]){
+    const projects=['a','b','c'].map(id=>({id,canonical:'D:/'+id}))
+    const data=Array.from({length:count},(_,i)=>({id:String(i),projectID:projects[i%3].id,title:'Preview '+i,time:{updated:i}}))
+    const a=fixture({beforeInit(s){
+      s.Server.RequestAsync=async(m,p)=>({ok:true,json:p==='/api/project'?projects:{data}})
+    }})
+    await a.ready
+    a.render('groups').find(n=>n.key==='section-3').onPress()
+    const page=a.render('groups')
+    assert.equal(page.filter(n=>n.text?.startsWith('Preview ')).length,10)
+    assert.equal(page.filter(n=>n.text==='...').length,count===10?0:1)
+  }
 })
 test('项目与最近独立分页，全部、回首屏和搜索',async()=>{
   const a=fixture({beforeInit(s){
@@ -358,10 +498,13 @@ test('项目与最近独立分页，全部、回首屏和搜索',async()=>{
     for(const action of [more,all])assert.equal(action.children[0].color,count.color)
   }
   preview.children[2].onPress()
-  assert.ok(settings().some(n=>n.text==='已全部显示（12 条）'))
+  assert.equal(settings().filter(n=>n.text?.startsWith('Title ')).length,10)
+  assert.ok(settings().some(n=>n.text==='demo · 10 / 12'))
+  assert.equal(settings().filter(n=>n.text==='...').length,1)
   const back=settings().find(n=>n.label==='回到首屏')
   assert.equal(back.children[0].color,preview.children[0].color)
   back.onPress()
+  assert.ok(!settings().some(n=>n.text==='...'))
   assert.equal(pagers(settings()).length,1)
   click('更多')
   assert.ok(has('已显示 10 / 12 条')&&has('已显示 5 / 12 条'))

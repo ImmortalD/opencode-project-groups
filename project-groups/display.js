@@ -42,7 +42,7 @@ function inlineSummary(items,props={},available=Infinity){
     const bits=[]
     let text=''
     function flush(){
-      const ink=k==='unread'?ui.hex(color):color?'text-interactive':'text-weak'
+      const ink=!color?'text-weak':['unread','projects','sessions'].includes(k)?ui.hex(color):'text-interactive'
       if(text)bits.push(ui.text(text,{size:10,weight:'medium',color:ink,tabular:true}))
       text=''
     }
@@ -68,7 +68,7 @@ function loadRow(shown,total,size,change,pl=0,disabled=false){
   ])
 }
 function rowInfo(x,key,c,now,offset){
-  const time=x.busy?(c.duration?elapsed(now-x.started):''):
+  const time=x.busy?(key!=='unread'&&c.duration?elapsed(now-x.started):''):
     key!=='running'&&x.unread&&c.unreadDuration&&elapsed(x.duration)?'用时 '+elapsed(x.duration):''
   const field=key==='projects'?'projectSummary':'headerSummary'
   const icons=c[field].filter(k=>c.sessionStatuses.includes(k)&&(k==='running'?x.busy:x[k]))

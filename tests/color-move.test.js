@@ -25,7 +25,7 @@ test('色板、色相、RGB 与 HEX 双向同步，取消不写入',async()=>{
   assert.equal(a.prefs().config.projects.headerSummaryDotColors.unread,'#347fea')
 })
 async function setup(confirmed=true,success=true){
-  const a=fixture({seed:{config:{projects:{sort:4}}},beforeInit:s=>{
+  const a=fixture({seed:{config:{projects:{sort:4,showEmptyProjects:true}}},beforeInit:s=>{
     const api=s.Server.RequestAsync
     s.Dialog.ConfirmAsync=async()=>confirmed
     s.Server.RequestAsync=async(m,p,b,o)=>{

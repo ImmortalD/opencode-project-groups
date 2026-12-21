@@ -45,6 +45,15 @@ try{
   assert.ok(summary&&Math.abs(vyOf(summary)-vyOf(title))<1,'汇总和标题同一行')
   assert.ok(summary.rect[0]>title.rect[0]&&summary.rect[0]-title.rect[0]<60,'汇总紧跟标题')
   assert.ok(header.every(n=>!n.text||Math.abs(vyOf(n)-vyOf(title))<1),'窄侧栏不换行')
+  const wide=run(['move','down','move','move','up'].map((type,i)=>({
+    type,t:.5+i*.1,x:i<2?244:504,y:340
+  })))
+  const wideHeader=wide.filter(n=>inFooter(n)&&n.path.includes('projects/'))
+  const full=wideHeader.filter(n=>n.path.includes('inline-summary')&&n.text)
+  assert.ok(full.some(n=>n.text==='2 运行中'),'拖宽后恢复运行中文字')
+  assert.ok(full.some(n=>n.text.endsWith(' 会话')),'拖宽后显示会话总数')
+  assert.ok(!full.some(n=>n.text==='…'))
+  assert.ok(full.every(n=>n.rect[0]+n.rect[2]<=rect(wide,'options-projects')[0]))
   for(const [size,start] of [['1440x900',base],['1060x650',run([],'1060x650')]]){
     const [vx,vy0,vw,vh0]=rect(start,'sidebar-scroll')
     const bottom=run([{type:'wheel',t:.3,x:vx+vw/2,y:vy0+vh0/2,dy:-5000}],size)
@@ -125,7 +134,7 @@ try{
   assert.ok(w>=120)
   const cleared=run([...typing,{t:1.23,type:'key',name:'Escape'}])
   assert.ok(rect(cleared,'running'),'Esc restores sidebar')
-  assert.ok(base.some(n=>n.text==='　　暂无会话'))
+  assert.ok(!base.some(n=>n.text==='　　暂无会话'&&inFooter(n)),'默认隐藏无会话的项目')
   const [left,top]=rect(base,pairs[1][0])
   const opened=run([{t:.3,type:'click',x:left+55,y:top+12}])
   assert.ok(opened.some(n=>n.key==='session-body-'+pairs[1][0].split(':')[1]))

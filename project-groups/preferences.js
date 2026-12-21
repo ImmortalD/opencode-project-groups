@@ -1,4 +1,4 @@
-const {labels}=require('./groups')
+const {labels,directoryPath}=require('./groups')
 const keys=Object.keys(labels)
 const {valid}=require('./icons')
 const unique=xs=>Array.from(new Set(Array.isArray(xs)?xs:[]))
@@ -11,12 +11,17 @@ function summaryConfig(c,field,items,group){
   const shown={},enabled={},ink={}
   const order=unique(c[field]).filter(k=>items.includes(k))
   const hidden=group==='unread'?'running':group==='running'||group==='chats'?'unread':null
-  if(order.includes('running')&&!order.includes('unread'))order.splice(order.indexOf('running')+1,0,'unread')
-  if(order.includes('unread')&&!order.includes('running'))order.splice(order.indexOf('unread'),0,'running')
+  if(items.includes('unread')&&order.includes('running')&&!order.includes('unread'))order.splice(order.indexOf('running')+1,0,'unread')
+  if(items.includes('running')&&order.includes('unread')&&!order.includes('running'))order.splice(order.indexOf('unread'),0,'running')
   for(const k of items){
     if(!order.includes(k))order.push(k)
     shown[k]=c[field+'Shown']?.[k]??(k!==hidden)
-    if(!colors[k])continue
+    if(!colors[k]){
+      const xs=c[field+'Parts']?.[k],color=c[field+'DotColors']?.[k]
+      enabled[k]=Array.isArray(xs)?unique(xs).filter(x=>x==='number'||x==='text'):['number','text']
+      ink[k]=valid(color)?color:'#737984'
+      continue
+    }
     const badge=k==='unread'&&group!=='unread'
     const legacy=field==='projectSummary'?'itemUnread':'unread'
     const xs=c[field+'Parts']?.[k]??(badge?c[legacy]:undefined)
@@ -28,7 +33,7 @@ function summaryConfig(c,field,items,group){
   return {[field]:order,[field+'Shown']:shown,[field+'Parts']:enabled,[field+'DotColors']:ink}
 }
 function defaults(key,raw={}){
-  const items=Object.keys(colors)
+  const items=key==='running'?['running']:Object.keys(colors).filter(k=>key!=='unread'||k!=='running')
   if(key!=='chats')items.push('projects')
   if(key!=='running'&&key!=='unread')items.push('sessions')
   const base={sort:4,priority:[],maxRows:5,updatedDays:0,createdDays:0,keep:true,
@@ -36,9 +41,10 @@ function defaults(key,raw={}){
     reverse:false,createdLabel:true,updatedLabel:true,format:0,relativeDays:30,
     sessionStatuses:Object.keys(colors)}
   const c={...base,...raw,...summaryConfig(raw,'headerSummary',items,key)}
-  if(key==='projects')Object.assign(c,summaryConfig(raw,'projectSummary',['running','unread','pending','error','sessions'],key))
-  if(Array.isArray(raw.sessionStatuses))c.sessionStatuses=base.sessionStatuses.filter(k=>raw.sessionStatuses.includes(k))
-  else if(raw.mark==='')c.sessionStatuses=base.sessionStatuses.filter(k=>k!=='unread')
+  if(key==='projects')Object.assign(c,{showEmptyProjects:raw.showEmptyProjects===true},
+    summaryConfig(raw,'projectSummary',['running','unread','pending','error','sessions'],key))
+  c.sessionStatuses=items.filter(k=>colors[k]&&(!Array.isArray(raw.sessionStatuses)||raw.sessionStatuses.includes(k)))
+  if(!Array.isArray(raw.sessionStatuses)&&raw.mark==='')c.sessionStatuses=c.sessionStatuses.filter(k=>k!=='unread')
   for(const old of ['sessionColor','color','mark','showRead'])delete c[old]
   if(![1,2,3,4].includes(c.sort))c.sort=4
   if(!Number.isInteger(c.maxRows)||c.maxRows<1||c.maxRows>9999)c.maxRows=5
@@ -62,14 +68,15 @@ function normalize(raw){
   const icons=Object.fromEntries(Object.entries(plainObject(p.icons)).filter(([,value])=>value&&typeof value==='object'&&!Array.isArray(value)))
   const flags=Object.fromEntries(Object.entries(plainObject(p.flags)).filter(([,value])=>value&&typeof value==='object'&&!Array.isArray(value)))
   const nav=plainObject(p.nav)
-  const distance=Number.isInteger(nav.distance)&&nav.distance>=0&&nav.distance<=999?nav.distance:32
+  const distance=Number.isInteger(nav.distance)&&nav.distance>=-500&&nav.distance<=999?nav.distance:require('./geometry').defaultDistance
   if(!p.orderVersion)for(const id of Object.keys(orders)){
     const key=orderGroup(id)
     if(key&&p.config?.[key]?.sort>0)delete orders[id]
   }
   return {...p,config,undo:null,orderVersion:1,hideNativeSessions:p.hideNativeSessions!==false,order:Array.from(new Set([...validKeys(p.order),...keys])),
     hidden:validKeys(p.hidden).filter(k=>k!=='projects'),folded:stringList(p.folded),
-    icons,orders,flags,initials:p.initials!==false,
+    icons,orders,flags,closedProjects:stringList(p.closedProjects),initials:p.initials!==false,
+    hiddenDirectories:stringList(p.hiddenDirectories).map(directoryPath).filter(Boolean),
     nav:{show:true,length:17,gap:10,preview:'qa',...nav,distance}}
 }
 function orderGroup(id){

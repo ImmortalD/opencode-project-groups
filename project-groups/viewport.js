@@ -4,12 +4,12 @@ const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi))
 // 宿主管理滚轮和虚拟行；滑块拖动通过 scrollToIndex 定位到同一列表。
 function viewport(store,redraw,scroll={}){
   let resizing,drag,offset=0,request,signature,measured
-  return function draw(rows,toolbar,available,version,filter,focusRow){
+  return function draw(rows,toolbar,available,version,filter,focusRow,handlers){
     const saved=store.get().sidebarHeight
     const max=Math.max(80,available-72)
     const limit=h=>clamp(Math.round(h),Math.min(160,max),max)
     const total=limit(resizing?.height??(Number.isFinite(saved)?saved:available*.75))
-    const height=total-(toolbar?32:0)-12
+    const height=total-(toolbar?toolbar.h??32:0)-12
     const grip=ui.row({key:'sidebar-resize',h:12,w:'full',center:true,cursor:'row-resize',
       help:'上下拖动调整会话分组高度',hover:'surface-hover',radius:5,onDrag:e=>{
         if(e.phase==='down'){resizing={start:total,height:total};return}
@@ -67,7 +67,8 @@ function viewport(store,redraw,scroll={}){
         scroll.moved?.()
         redraw()
       }})
-    return ui.col({w:'full',h:total,shrink:false},[
+    const container=handlers?ui.frame:ui.col
+    return container({w:'full',h:total,shrink:false,...(handlers?{direction:'col',...handlers}:{})},[
       toolbar,ui.frame({key:'sidebar-content',h:height,w:'full',pr:range>0?10:0},[list,thumb]),grip
     ])
   }

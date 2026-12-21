@@ -57,12 +57,13 @@ test('异常顺序记录和设置字段回退为安全数据',()=>{
   assert.deepEqual(p.icons,{})
   assert.deepEqual(p.flags,{})
 })
-test('会话导航距左侧会话框默认32px，只接受0到999的整数',()=>{
-  assert.equal(normalize({}).nav.distance,32)
+test('会话导航距左侧会话框默认6px，只接受0到999的整数',()=>{
+  assert.equal(normalize({}).nav.distance,6)
   assert.equal(normalize({nav:{distance:64}}).nav.distance,64)
   assert.equal(normalize({nav:{distance:0}}).nav.distance,0)
   assert.equal(normalize({nav:{distance:999}}).nav.distance,999)
-  for(const distance of [-1,1000,12.5,'64',null,undefined,NaN])assert.equal(normalize({nav:{distance}}).nav.distance,32)
+  assert.equal(normalize({nav:{distance:-500}}).nav.distance,-500)
+  for(const distance of [-501,1000,12.5,'64',null,undefined,NaN])assert.equal(normalize({nav:{distance}}).nav.distance,6)
 })
 test('图标色值与取消编辑',()=>{
   assert.equal(palette.length,100)

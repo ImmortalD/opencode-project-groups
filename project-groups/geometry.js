@@ -42,19 +42,20 @@ function observeLayout(host,redraw){
   }
 }
 
-function railBounds(snapshot,width,height,preferredWidth=72,distance=32){
+const defaultDistance=6
+function railBounds(snapshot,width,height,preferredWidth=72,distance=defaultDistance){
   if(!snapshot||typeof snapshot!=='object')return null
   if(!Number.isFinite(width)||!(width>0)||!Number.isFinite(height)||!(height>0))return null
   if(!Number.isFinite(preferredWidth)||!(preferredWidth>0))return null
-  const sidebarContent=rectOf(snapshot.sidebarContent)
+  const sidebar=rectOf(snapshot.sidebar)
   const sessionHeader=rectOf(snapshot.sessionHeader)
   const timelineViewport=rectOf(snapshot.timelineViewport)
   const timelineContent=rectOf(snapshot.timelineContent)
   const composer=rectOf(snapshot.composer)
   const composerDock=rectOf(snapshot.composerDock)
-  if(!sidebarContent||!sessionHeader||!timelineViewport||!timelineContent||!composer||!composerDock)return null
-  const gap=Number.isFinite(distance)?Math.max(0,Math.min(999,Math.round(distance))):32
-  const left=Math.round(sidebarContent.x+sidebarContent.width+gap)
+  if(!sidebar||!sessionHeader||!timelineViewport||!timelineContent||!composer||!composerDock)return null
+  const gap=Number.isFinite(distance)?Math.max(-500,Math.min(999,Math.round(distance))):defaultDistance
+  const left=Math.max(0,Math.round(sidebar.x+sidebar.width+gap))
   const top=Math.ceil(sessionHeader.y+sessionHeader.height+8)
   const bottom=Math.ceil(height-composerDock.y+10)
   const contentEdge=timelineContent.x>timelineViewport.x?timelineContent.x:composer.x
@@ -144,4 +145,4 @@ function sidebarHeight(snapshot){
   return available>=80?available:null
 }
 
-module.exports={railBounds,sidebarWidth,sidebarHeight,observeLayout,inferSidebarWidth,chooseSidebarModel}
+module.exports={defaultDistance,railBounds,sidebarWidth,sidebarHeight,observeLayout,inferSidebarWidth,chooseSidebarModel}

@@ -41,14 +41,14 @@ test('横杆使用宿主逻辑矩形并响应BoundsChanged',async()=>{
   await app.ready
   const rail=()=>app.render('window.overlay',{width:1200,height:800}).find(n=>n.key==='question-rail')
   const first=rail()
-  assert.equal(first.pin.left,260)
+  assert.equal(first.pin.left,246)
   assert.equal(first.pin.top,96)
   assert.equal(first.pin.bottom,130)
   assert.equal(first.w,72)
-  app.setBounds('sidebarContent',{x:24,y:48,width:216,height:742})
-  assert.equal(rail().pin.left,272)
-  app.setBounds('sidebarContent',{x:12,y:48,width:216,height:742})
-  assert.equal(rail().pin.left,260)
+  app.setBounds('sidebar',{...sample.sidebar,width:252})
+  assert.equal(rail().pin.left,258)
+  app.setBounds('sidebar',sample.sidebar)
+  assert.equal(rail().pin.left,246)
 })
 
 test('布局快照缓存并由BoundsChanged失效',async()=>{
@@ -58,13 +58,13 @@ test('布局快照缓存并由BoundsChanged失效',async()=>{
   app.services.Layout.Bounds=region=>{reads++;return read(region)}
   await app.ready
   const rail=()=>app.render('window.overlay',{width:1200,height:800}).find(n=>n.key==='question-rail')
-  assert.equal(rail().pin.left,260)
+  assert.equal(rail().pin.left,246)
   const first=reads
   assert.ok(first>0)
   rail()
   assert.equal(reads,first,'同一布局版本不重复读取宿主边界')
-  app.setBounds('sidebarContent',{x:24,y:48,width:216,height:742})
-  assert.equal(rail().pin.left,272)
+  app.setBounds('sidebar',{...sample.sidebar,width:252})
+  assert.equal(rail().pin.left,258)
   assert.equal(reads,first*2)
 })
 
@@ -98,11 +98,11 @@ test('边界不可用时不保留旧横杆位置',async()=>{
   const app=overlayFixture()
   await app.ready
   const rail=()=>app.render('window.overlay',{width:1200,height:800}).find(n=>n.key==='question-rail')
-  assert.equal(rail().pin.left,260)
+  assert.equal(rail().pin.left,246)
   app.clearBounds('sessionHeader')
   assert.equal(rail(),undefined)
   app.setBounds('sessionHeader',sample.sessionHeader)
-  assert.equal(rail().pin.left,260)
+  assert.equal(rail().pin.left,246)
   assert.equal(rail().pin.top,96)
 })
 
@@ -138,9 +138,9 @@ test('缺少布局边界 API 时使用默认布局，不启动进程或脚本',a
 })
 
 test('宿主逻辑矩形计算横杆、侧栏宽度与高度',()=>{
-  assert.equal(railBounds(sample,1200,800,72,32).left,260)
-  assert.equal(railBounds(sample,1200,800,72,0).left,228)
-  assert.equal(railBounds(sample,1200,800,72,64).left,292)
+  assert.equal(railBounds(sample,1200,800,72,32).left,272)
+  assert.equal(railBounds(sample,1200,800,72,0).left,240)
+  assert.equal(railBounds(sample,1200,800,72,64).left,304)
   assert.equal(sidebarWidth(sample),240)
   assert.equal(sidebarHeight(sample),716)
   const missing={...sample}
@@ -149,7 +149,7 @@ test('宿主逻辑矩形计算横杆、侧栏宽度与高度',()=>{
   const noHeader={...sample}
   delete noHeader.sessionHeader
   assert.equal(railBounds(noHeader,1200,800),null)
-  const invalid={...sample,sidebarContent:{x:12,y:48,width:Number.NaN,height:742}}
+  const invalid={...sample,sidebar:{x:12,y:48,width:Number.NaN,height:742}}
   assert.equal(railBounds(invalid,1200,800),null)
 })
 
@@ -189,10 +189,33 @@ test('兼容导航通过ResizeSide探测并恢复会话栏后确定侧栏宽度'
   rail()
   await app.tick()
   const final=rail()
-  assert.equal(final.pin.left,537)
+  assert.equal(final.pin.left,503)
   await app.tick()
-  assert.ok(app.prefs().layoutSidebarLayout)
-  assert.equal(app.prefs().layoutSidebarLayout.chatWidth,600)
+  assert.equal(app.prefs().layoutSidebarLayout,undefined)
+  assert.ok(Math.abs(stored-600)<0.01)
+})
+
+test('旧窗口缓存不能把导航推入正文，切换会话后按当前聊天宽度重新计算',async()=>{
+  let side=509.3,id='a'
+  const app=overlayFixture({seed:{layoutSidebarLayout:{width:634.7,chatWidth:400,resized:true},nav:{distance:0}},beforeInit:s=>{
+    delete s.Layout.Bounds
+    s.Sessions.Routed=()=>({id,serverId:'local'})
+    s.Layout.SideWidth=()=>side
+    s.Layout.ResizeSide=w=>{side=Math.min(840,w)}
+  }})
+  await app.ready
+  const rail=()=>app.render('window.overlay',{width:1568,height:1064}).find(n=>n.key==='question-rail')
+  for(const raw of [509.3,632]){
+    side=raw
+    if(id==='a')assert.equal(rail(),undefined)
+    else assert.equal(rail().pin.left,312)
+    await app.tick()
+    rail()
+    await app.tick()
+    assert.equal(rail().pin.left,312)
+    assert.equal(side,raw)
+    id='b'
+  }
 })
 
 test('无Layout.Bounds时问题导航跟随SideWidth变化',async()=>{
@@ -203,9 +226,9 @@ test('无Layout.Bounds时问题导航跟随SideWidth变化',async()=>{
   }})
   await app.ready
   const rail=()=>app.render('window.overlay',{width:1532,height:600}).find(n=>n.key==='question-rail')
-  assert.equal(rail().pin.left,288)
+  assert.equal(rail().pin.left,254)
   side=540
-  assert.equal(rail().pin.left,416)
+  assert.equal(rail().pin.left,382)
   assert.ok(app.slots['window.right'])
 })
 
@@ -214,77 +237,87 @@ test('无Layout.Bounds时问题导航使用窗口尺寸回退定位',async()=>{
   await app.ready
   const rail=app.render('window.overlay',{width:1532,height:600}).find(n=>n.key==='question-rail')
   assert.ok(rail)
-  assert.equal(rail.pin.left,300)
+  assert.equal(rail.pin.left,254)
   assert.equal(rail.pin.top,94)
   assert.equal(rail.pin.bottom,150)
   assert.equal(app.render('window.overlay',{width:1200,height:600}).find(n=>n.key==='question-rail'),undefined)
 })
 
 test('导航距离可配置，逻辑点间距影响横杆位置与正文避让',()=>{
-  assert.equal(railBounds(sample,1200,800,72,32).left,260)
-  assert.equal(railBounds(sample,1200,800,72,0).left,228)
-  assert.equal(railBounds(sample,1200,800,72,68).left,296)
+  assert.equal(railBounds(sample,1200,800,72,32).left,272)
+  assert.equal(railBounds(sample,1200,800,72,0).left,240)
+  assert.equal(railBounds(sample,1200,800,72,68).left,308)
   assert.equal(railBounds(sample,1200,800,120,500),null)
-  const tight={...sample,sidebarContent:{x:280,y:48,width:216,height:742}}
+  const tight={...sample,sidebar:{x:280,y:48,width:216,height:742}}
   assert.equal(railBounds(tight,1200,800,72,32),null)
 })
 
 test('会话导航距左侧会话框可在设置中填写px，保存后横向重排并更新预览',async()=>{
-  let promptArgs,reply='64'
   const notes=[]
   const a=overlayFixture({beforeInit(s){
-    s.Dialog.PromptAsync=async args=>{promptArgs=args;return reply}
     s.Toast.Show=args=>notes.push(args.title)
   }})
   await a.ready
   const rail=()=>a.render('window.overlay',{width:1200,height:800}).find(n=>n.key==='question-rail')
-  assert.equal(rail().pin.left,260)
+  assert.equal(rail().pin.left,246)
   const settings=()=>a.render('groups')
   settings().find(n=>n.kind==='tabs').onChange({value:'nav'})
   const field=()=>settings().find(n=>n.key==='nav-distance')
   const previewGap=()=>settings().find(n=>n.key==='nav-preview-gap').w
   const previewValue=()=>settings().find(n=>n.key==='nav-preview-distance').text
-  assert.equal(field().kind,'button')
-  assert.equal(field().text,'32 px')
+  assert.equal(field().kind,'field')
+  assert.equal(field().editor.Text(),'6')
   assert.ok(settings().some(n=>n.text==='会话框'))
-  assert.equal(previewGap(),16)
-  assert.equal(previewValue(),'32 px')
-  await field().onPress()
-  assert.equal(promptArgs.initial,'32')
-  assert.match(promptArgs.title,/px/)
+  assert.equal(previewGap(),3)
+  assert.equal(previewValue(),'6 px')
+  const step=key=>settings().find(n=>n.key==='nav-distance-'+key).onPress()
+  step('up')
+  assert.equal(field().editor.Text(),'7')
+  step('down')
+  assert.equal(field().editor.Text(),'6')
+  field().editor.SetText('64')
   assert.equal(a.prefs().nav.distance,64)
-  assert.equal(field().text,'64 px')
-  assert.equal(rail().pin.left,292)
+  assert.equal(field().editor.Text(),'64')
+  assert.equal(rail().pin.left,304)
   assert.equal(previewGap(),32)
   assert.equal(previewValue(),'64 px')
-  reply='0'
-  await field().onPress()
+  field().editor.SetText('0')
+  step('down')
+  assert.equal(a.prefs().nav.distance,-1)
+  assert.equal(rail().pin.left,239)
+  field().editor.SetText('-500')
+  step('down')
+  assert.equal(a.prefs().nav.distance,-500)
+  assert.equal(rail().pin.left,0)
+  field().editor.SetText('0')
   assert.equal(a.prefs().nav.distance,0)
-  assert.equal(field().text,'0 px')
-  assert.equal(rail().pin.left,228)
+  assert.equal(field().editor.Text(),'0')
+  assert.equal(rail().pin.left,240)
   assert.equal(previewGap(),0)
   assert.equal(previewValue(),'0 px')
-  for(const bad of ['1000','12.5','','abc','-1']){
-    reply=bad
-    await field().onPress()
+  for(const bad of ['1000','12.5','abc','-501','--2','2-',' 2']){
+    field().editor.SetText(bad)
+    assert.equal(field().editor.Text(),'0')
+    assert.equal(a.prefs().nav.distance,0)
+  }
+  for(const bad of ['','-']){
+    field().editor.SetText(bad)
+    assert.equal(field().editor.Text(),bad)
+    field().onSubmit()
     assert.equal(a.prefs().nav.distance,0)
     assert.match(notes.at(-1),/0.*999/)
     assert.equal(previewGap(),0)
     assert.equal(previewValue(),'0 px')
   }
-  reply='999'
-  await field().onPress()
+  field().editor.SetText('999')
+  step('up')
   assert.equal(a.prefs().nav.distance,999)
   assert.equal(previewGap(),500)
   assert.equal(previewValue(),'999 px')
   assert.equal(rail(),undefined)
-  reply='32'
-  await field().onPress()
+  field().editor.SetText('32')
   assert.equal(a.prefs().nav.distance,32)
-  assert.equal(rail().pin.left,260)
-  assert.equal(previewGap(),16)
-  reply=null
-  await field().onPress()
+  assert.equal(rail().pin.left,272)
   assert.equal(a.prefs().nav.distance,32)
   assert.equal(previewGap(),16)
   assert.equal(previewValue(),'32 px')
@@ -319,10 +352,10 @@ test('测量只驱动横杆，分组始终渲染在 section 插槽',async()=>{
   await a.ready
   assert.ok(a.render('sidebar.section').some(n=>n.text==='最近'))
   const rail=()=>a.render('window.overlay',{width:1200,height:800}).find(n=>n.key==='question-rail')
-  assert.equal(rail().pin.left,260)
+  assert.equal(rail().pin.left,246)
   assert.equal(rail().pl??0,0)
-  a.setBounds('sidebarContent',{x:72,y:48,width:216,height:742})
-  assert.equal(rail().pin.left,320)
+  a.setBounds('sidebar',{...sample.sidebar,width:300})
+  assert.equal(rail().pin.left,306)
   a.setBounds('composerDock',{x:280,y:660,width:920,height:120})
   assert.equal(rail().pin.bottom,150)
   a.clearBounds('timelineContent')
@@ -334,10 +367,10 @@ test('外部侧栏布局变化会使缓存的导航位置重新计算',async()=>
   const a=overlayFixture({cacheMemo:true})
   await a.ready
   const first=a.render('window.overlay',{width:1200,height:800}).find(n=>n.key==='question-rail')
-  a.setBounds('sidebarContent',{x:72,y:48,width:216,height:742})
+  a.setBounds('sidebar',{...sample.sidebar,width:300})
   const second=a.render('window.overlay',{width:1200,height:800}).find(n=>n.key==='question-rail')
   assert.notEqual(second.pin.left,first.pin.left)
-  assert.equal(second.pin.left,320)
+  assert.equal(second.pin.left,306)
 })
 
 test('侧栏 live-only 拖动期间导航按宿主矩形实时跟随，松手回到实测边界',async()=>{
@@ -345,10 +378,10 @@ test('侧栏 live-only 拖动期间导航按宿主矩形实时跟随，松手回
   await a.ready
   const rail=()=>a.render('window.overlay',{width:1200,height:800}).find(n=>n.key==='question-rail')
   const start=rail()
-  a.setBounds('sidebarContent',{x:12,y:48,width:248,height:742})
+  a.setBounds('sidebar',{...sample.sidebar,width:272})
   const moving=rail()
   assert.equal(moving.pin.left-start.pin.left,32)
-  a.setBounds('sidebarContent',{x:12,y:48,width:216,height:742})
+  a.setBounds('sidebar',sample.sidebar)
   const released=rail()
   assert.equal(released.pin.left,start.pin.left)
 })
@@ -451,10 +484,10 @@ test('会话切换后忽略旧回调，当前回答映射到提问，点击使�
   Timeline.ActiveMessage=()=>current==='a'?'a1':'a2'
   Timeline.ScrollToMessage=(...args)=>{jump=args;return true}
   const rail=()=>app.render('window.overlay',{width:1532,height:600})
-  assert.equal(rail().find(n=>n.key==='question-rail').pin.left,281)
+  assert.equal(rail().find(n=>n.key==='question-rail').pin.left,266)
   assert.equal(rail().find(n=>n.key==='question-rail').pin.bottom,250)
-  app.setBounds('sidebarContent',{x:11,y:48,width:180,height:700})
-  assert.equal(rail().find(n=>n.key==='question-rail').pin.left,223)
+  app.setBounds('sidebar',{...sample.sidebar,width:202})
+  assert.equal(rail().find(n=>n.key==='question-rail').pin.left,208)
   app.setBounds('composerDock',{x:280,y:320,width:920,height:120})
   assert.equal(rail().find(n=>n.key==='question-rail').pin.bottom,290)
   app.services.Layout.Narrow=()=>true

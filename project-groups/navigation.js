@@ -23,24 +23,15 @@ function registerNavigation(ctx,host,store,measure,changed,metrics){
   const layout=host.svc('Layout')
   const histories=new Map(),loading=new Set()
   let hover=null,refreshRoute=true,timelinePending=false
-  const savedLayout=plainObject(store.get().layoutSidebarLayout)
-  const validSaved=Number.isFinite(savedLayout.width)&&savedLayout.width>0&&Number.isFinite(savedLayout.chatWidth)&&typeof savedLayout.resized==='boolean'
-  let sidebarEstimate=validSaved?savedLayout.width:null
-  let sidebarModel=validSaved?{chatWidth:savedLayout.chatWidth,resized:savedLayout.resized}:null
+  // The sidebar belongs to this window; the chat split belongs to this session.
+  // Never reuse a split persisted by another window or a previous launch.
+  let sidebarEstimate=null,sidebarModel=null,measuredSession=null
   let sidebarModelWidth=null
-  let probeDone=validSaved,probeStage=null,probeOldRaw=0,probeWait=false,probeRetries=0,probeWidth=null,probeChat=400
-  let lastSideRaw=null,sideSettled=true,settleSeq=0,settleTimer=null,persistScheduled=false
+  let probeDone=false,probeStage=null,probeOldRaw=0,probeWait=false,probeRetries=0,probeWidth=null,probeChat=400
+  let measuredFloor=false,trackingFloor=false
+  let reviewActive=false,reviewRaw=null,reviewWidth=null,reviewPending=false
+  let lastSideRaw=null,sideSettled=true,settleSeq=0,settleTimer=null
   const redraw=()=>version.Fire()
-  function plainObject(v){return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}
-  function persistSidebar(){
-    persistScheduled=false
-    if(!sideSettled||!(sidebarEstimate>0)||!sidebarModel)return
-    const value=Math.round(sidebarEstimate*100)/100
-    const previous=plainObject(store.get().layoutSidebarLayout)
-    if(Number.isFinite(previous.width)&&Math.abs(previous.width-value)<0.25&&
-      previous.chatWidth===sidebarModel.chatWidth&&!!previous.resized===!!sidebarModel.resized)return
-    store.set({layoutSidebarLayout:{width:value,chatWidth:sidebarModel.chatWidth,resized:!!sidebarModel.resized}})
-  }
   function noteSideRaw(raw){
     if(lastSideRaw==null){lastSideRaw=raw;return}
     if(raw===lastSideRaw)return
@@ -68,31 +59,32 @@ function registerNavigation(ctx,host,store,measure,changed,metrics){
       const next=inferSidebarWidth(hostWidth,raw,sidebarEstimate,sideSettled,sidebarModel.chatWidth,sidebarModel.resized)
       if(next!=null)sidebarEstimate=next
     }
-    if(sideSettled&&sidebarEstimate>0&&!persistScheduled){
-      const value=Math.round(sidebarEstimate*100)/100
-      const previous=plainObject(store.get().layoutSidebarLayout)
-      if(!Number.isFinite(previous.width)||Math.abs(previous.width-value)>=0.25||
-        previous.chatWidth!==sidebarModel?.chatWidth||!!previous.resized!==!!sidebarModel?.resized){
-        persistScheduled=true
-        task.delay(0,persistSidebar)
-      }
-    }
     return sidebarEstimate
   }
   function probeSidebar(hostWidth,raw){
     if(probeStage==='forcing'){
-      if(!probeWait)return sidebarEstimate
+      const liveReview=reviewActive&&sidebarEstimate!=null
+      if(!probeWait&&!(liveReview&&raw!==probeOldRaw&&raw!==320))return sidebarEstimate
+      // A live drag reports 32 px buckets. Track them, but wait for the
+      // exact release value before deriving the restored chat width.
+      if(trackingFloor&&(!liveReview||raw%32===0)){
+        noteSideRaw(raw)
+        if(!sideSettled){
+          if(!reviewActive)sidebarEstimate=inferSidebarWidth(hostWidth,raw,sidebarEstimate,false,400,true)??sidebarEstimate
+          return sidebarEstimate
+        }
+      }
       const changed=raw!==probeOldRaw
       const forcedRaw=changed?raw:probeOldRaw
       const width=inferSidebarWidth(hostWidth,forcedRaw,null,true,400,true)
       if(width==null){
-        probeDone=true;probeStage=null
+        probeDone=true;probeStage=null;measuredFloor=trackingFloor
         try{layout.ResizeSide?.(probeOldRaw)}catch{}
         return sidebarEstimate
       }
       probeWidth=width
       probeChat=changed?Math.round((400+forcedRaw-probeOldRaw)*100)/100:400
-      sidebarEstimate=width
+      if(!liveReview)sidebarEstimate=width
       probeStage='restoring';probeWait=false;probeRetries=0
       try{layout.ResizeSide?.(probeOldRaw)}catch{}
       task.delay(.06,()=>{probeWait=true;redraw()})
@@ -100,7 +92,7 @@ function registerNavigation(ctx,host,store,measure,changed,metrics){
     }
     if(probeStage==='restoring'){
       if(!probeWait)return sidebarEstimate
-      if(raw!==probeOldRaw&&probeRetries<4){
+      if(Math.abs(raw-probeOldRaw)>.06&&probeRetries<4){
         probeRetries++;probeWait=false
         task.delay(.06,()=>{probeWait=true;redraw()})
         return sidebarEstimate
@@ -110,16 +102,68 @@ function registerNavigation(ctx,host,store,measure,changed,metrics){
       sidebarModelWidth=hostWidth
       sidebarEstimate=probeWidth??sidebarEstimate
       lastSideRaw=null;sideSettled=true
-      return normalMeasure(hostWidth,raw)
+      measuredFloor=raw<=320.06
+      if(reviewActive){
+        reviewRaw=raw
+        reviewWidth=hostWidth
+        return sidebarEstimate
+      }
+      return measuredFloor?sidebarEstimate:normalMeasure(hostWidth,raw)
     }
-    probeOldRaw=raw;probeStage='forcing';probeWait=false;probeRetries=0
+    // At the 320 px minimum, many sidebar widths give the same SideWidth.
+    // Leave subpixel headroom so the next right drag emits a width change.
+    trackingFloor=raw===320
+    if(trackingFloor)lastSideRaw=raw
+    probeOldRaw=trackingFloor?320.25:raw
+    probeStage='forcing';probeWait=false;probeRetries=0
     try{layout.ResizeSide?.(1e9)}catch{}
     task.delay(.06,()=>{probeWait=true;redraw()})
     return sidebarEstimate
   }
-  function measureSidebar(hostWidth,raw){
+  function measureSidebar(hostWidth,raw,session,sideOpen){
     if(!(raw>0))return sidebarEstimate
+    const closing=reviewActive&&!sideOpen&&!probeStage
+    reviewActive=!!sideOpen
+    if(closing||measuredSession!==session){
+      reviewRaw=null;reviewPending=false
+      measuredSession=session
+      measuredFloor=false
+      lastSideRaw=null
+      sideSettled=true
+      probeStage=null
+      if(sidebarEstimate!=null&&raw!==320){
+        const chatWidth=hostWidth-sidebarEstimate-24-raw
+        sidebarModel={chatWidth:Math.max(400,chatWidth),resized:true}
+        sidebarModelWidth=hostWidth
+        if(reviewActive){reviewRaw=raw;reviewWidth=hostWidth}
+        return sidebarEstimate
+      }
+    }
     if(probeStage)return probeSidebar(hostWidth,raw)
+    // Both dividers can produce the same SideWidth. Keep the confirmed
+    // anchor until a fresh measurement separates the two after release.
+    if(reviewActive&&sidebarEstimate!=null&&typeof layout.ResizeSide==='function'){
+      if(reviewRaw===null){
+        reviewRaw=lastSideRaw??raw
+        reviewWidth=sidebarModelWidth??hostWidth
+      }
+      if(raw!==reviewRaw||hostWidth!==reviewWidth){
+        lastSideRaw=reviewRaw
+        reviewRaw=raw;reviewWidth=hostWidth
+        noteSideRaw(raw)
+        reviewPending=true
+      }
+      if(reviewPending&&sideSettled){
+        reviewPending=false
+        return probeSidebar(hostWidth,raw)
+      }
+      return sidebarEstimate
+    }
+    if(raw!==320)measuredFloor=false
+    if(raw===320&&typeof layout.ResizeSide==='function'&&!sideOpen){
+      if(measuredFloor)return sidebarEstimate
+      return probeSidebar(hostWidth,raw)
+    }
     if(!probeDone&&!sidebarModel&&typeof layout.ResizeSide==='function')return probeSidebar(hostWidth,raw)
     return normalMeasure(hostWidth,raw)
   }
@@ -194,18 +238,25 @@ function registerNavigation(ctx,host,store,measure,changed,metrics){
     const snapshot=measure?.snapshot?.()
     let bounds=snapshot?railBounds(snapshot,width,height,preferredWidth,cfg.distance):null
     if(!bounds&&!measure){
-      const sidebar=measureSidebar(hostWidth,rawSide)
+      const sidebar=measureSidebar(hostWidth,rawSide,s.serverId+':'+s.id,sideOpen)
+      // Share the measured sidebar content width, independent of the rail gap.
+      if(sidebar>0&&metrics.sidebarWidth!==sidebar){
+        metrics.sidebarWidth=sidebar
+        task.delay(0,()=>changed.Fire())
+      }
+      if((probeStage&&!trackingFloor&&!(sideOpen&&sidebar!=null))||hostWidth<1100)return null
+      const gap=cfg.distance
       if(sidebar!=null){
-        const gap=Number.isFinite(cfg.distance)?Math.max(0,Math.min(999,Math.round(cfg.distance))):32
-        const left=Math.round(sidebar+16+gap)
+        // SideWidth excludes the 8-point resize handle included in Bounds('sidebar').
+        const left=Math.max(0,Math.round(sidebar+8+gap))
         const editing=host.svc('Composer')?.IsEmpty?.()===false
         const top=94,bottom=editing?Math.max(350,Math.ceil(height*.52)):150
-        if(sidebar<=0||left<0||left+preferredWidth>width)return null
+        if(left<0||left+preferredWidth>width)return null
         bounds={left,top,bottom,width:preferredWidth}
       }else{
         const gutter=(width-248-952-16)/2
-        const fallback=Math.min(300,Math.floor(248+gutter-preferredWidth-16))
-        if(!Number.isFinite(fallback)||fallback<248)return null
+        const fallback=Math.max(0,248+gap)
+        if(!Number.isFinite(gutter)||fallback+preferredWidth>248+gutter)return null
         const editing=host.svc('Composer')?.IsEmpty?.()===false
         bounds={left:fallback,top:94,bottom:editing?Math.max(350,Math.ceil(height*.52)):150}
       }

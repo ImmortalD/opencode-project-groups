@@ -1,15 +1,16 @@
 const ui=require('@opencode/ui')
-const {groups,labels,decorate}=require('./groups')
+const {groups,labels,decorate,directoryPath,directoryFilter}=require('./groups')
 const {button,weak,check,select,toggle,movable}=require('./controls')
 const {sorts,formats,eligible}=require('./query')
 const {names,summaryItems,inlineSummary,loadRow,rowInfo}=require('./display')
 const {defaults,orderGroup}=require('./preferences')
 const {badge,style,patterns,palette}=require('./icons')
 const keys=Object.keys(labels)
+const previewLimit=10
 const headings=['侧栏分组',...Object.values(labels)]
 const descriptions=[
   '只列出正在运行的会话，完成后自动移出。',
-  '只列出尚未查看的会话，打开后自动移出。',
+  '列出未读、待处理或出错的会话。同一会话只显示一次。',
   '每个项目单独排序和分页，项目行可单独配置汇总。',
   '汇集各项目内的会话，不包含未关联项目的对话。',
   '只显示未关联项目的会话。'
@@ -22,8 +23,72 @@ function registerSettings(ctx,host,changed,store){
   input.Changed.Connect(redraw)
   let tab='display',open=[],draft=null,filter=0
   const {dispatch,set}=store
-  const prompt=(title,initial)=>host.svc('Dialog').PromptAsync({title,initial:String(initial)})
+  const directory=ctx.CreateEditor()
+  function addDirectory(){
+    const path=directoryPath(directory.Text()),roots=store.get().hiddenDirectories
+    if(!path)return host.notify('请输入完整目录路径，请勿使用 . 或 .. 路径段。')
+    if(directoryFilter(roots)(path))return host.notify('该目录已在隐藏范围内。')
+    directory.SetText('')
+    set({hiddenDirectories:[...roots,path]})
+  }
+  function pickDirectory(){
+    task.spawn(async()=>{
+      try{
+        const path=await host.svc('Workspace').PickDirectoryAsync()
+        if(path)directory.SetText(path)
+      }catch{host.notify('无法打开目录选择器，请手动输入路径。')}
+    })
+  }
   const numbers=new Map(),pages=new Map()
+  function spinner(id,label,unit,value,min,max,save){
+    let state=numbers.get(id)
+    if(!state){
+      const editor=ctx.CreateEditor()
+      state={editor,value,save,draft:String(value)}
+      numbers.set(id,state)
+      editor.SetText(String(value))
+      state.apply=(submit=false)=>{
+        if(numbers.get(id)!==state)return
+        const text=editor.Text(),next=Number(text)
+        if(text===''||(min<0&&text==='-')){
+          state.draft=text
+          if(!submit)return
+          host.notify(`请输入 ${min}～${max} 的整数`)
+          editor.SetText(String(state.value))
+          return
+        }
+        if(!(min<0?/^-?\d+$/:/^\d+$/).test(text)||next<min||next>max){
+          editor.SetText(state.draft)
+          return
+        }
+        state.draft=text
+        if(next===state.value)return
+        state.value=next
+        state.save(next)
+      }
+      state.step=delta=>{
+        editor.SetText(String(Math.min(max,Math.max(min,state.value+delta))))
+        state.apply()
+      }
+      editor.Changed.Connect(()=>state.apply())
+      editor.KeyPressed.Connect(key=>{
+        if(key==='ArrowUp'||key==='ArrowDown')state.step(key==='ArrowUp'?1:-1)
+      })
+    }
+    state.save=save
+    if(state.value!==value){
+      state.value=value
+      state.draft=String(value)
+      state.editor.SetText(String(value))
+    }
+    const arrow=delta=>ui.frame({key:id+(delta>0?'-up':'-down'),w:18,h:12,center:true,
+      role:'button',label:(delta>0?'增加':'减少')+' 1 '+unit,hover:'surface-hover',
+      radius:3,onPress:()=>state.step(delta)},[ui.text(delta>0?'▲':'▼',{size:9,color:'text-weak'})])
+    return [ui.row({key:id+'-control',w:76,h:28,align:'center',gap:0},[
+      ui.field({key:id,editor:state.editor,w:76,label,keys:['ArrowUp','ArrowDown'],onSubmit:()=>state.apply(true)}),
+      ui.col({pin:{right:2,top:2}},[arrow(1),arrow(-1)])
+    ]),weak(unit)]
+  }
   const started=host.svc('System').Now()-65000
 
   function render(modal=false){
@@ -148,8 +213,9 @@ function registerSettings(ctx,host,changed,store){
           chips(field,order,order.filter(k=>shown[k]),names,(xs,on)=>patch({
             [field]:xs,[field+'Shown']:Object.fromEntries(xs.map(k=>[k,on.includes(k)]))
           }))))
-        for(const k of Object.keys(enabled)){
-          const xs=enabled[k],all=Array.from(new Set([...xs,'dot','number','text']))
+        for(const k of order){
+          const xs=enabled[k],plain=k==='projects'||k==='sessions'
+          const all=Array.from(new Set([...xs,...(plain?[]:['dot']),'number','text']))
           parts.push(setting(title+' · '+names[k],k==='pending'?'等待授权、回答问题或人工交互。':k==='error'?'本次运行失败。':null,[
             ...chips(field+'-'+k,all,xs,{dot:k==='unread'?'圆点':'图标',number:'数量',text:'Aa'},
               (_,on)=>patch({[field+'Parts']:{...enabled,[k]:on}})),
@@ -157,60 +223,9 @@ function registerSettings(ctx,host,changed,store){
           ]))
         }
       }
-      function number(k,title,min=1,unit='',options=null){
-        const id=only+'-'+k
-        let state=numbers.get(id)
-        if(!state||state.value!==c[k]){
-          const editor=ctx.CreateEditor()
-          editor.SetText(String(c[k]??''))
-          state={editor,value:c[k]}
-          numbers.set(id,state)
-        }
-        const editor=state.editor
-        const apply=()=>{
-          const text=editor.Text().trim()
-          const value=Number(text)
-          if(!/^\d+$/.test(text)||value<min||value>9999)
-            return host.notify(min===0?'请输入 0–9999 的整数（0 表示不限）':'请输入 1–9999 的整数')
-          numbers.delete(id)
-          patch({[k]:value})
-        }
-        const help=min===0?'输入 0–9999 的整数，0 表示不限，按 Enter 或点确定':'输入 1–9999 的整数，按 Enter 或点确定'
-        const field=props=>ui.field({key:id,label:title+'数值',editor,size:'small',
-          placeholder:unit,onSubmit:apply,help,...props})
-        if(!options)return [field({w:70}),button('确定',apply)]
-        async function openPresets(){
-          const menu=host.svc('Menu')
-          if(!menu)return
-          const picked=await menu.OpenAsync({
-            anchorKey:id+'-presets',label:title,align:'end',minWidth:128,
-            items:options.map(([n,label])=>({id:String(n),title:label,checked:c[k]===n}))
-          })
-          if(picked==null)return
-          const choice=options.find(([n])=>String(n)===String(picked))
-          if(!choice)return
-          numbers.delete(id)
-          patch({[k]:choice[0]})
-        }
-        return [
-          ui.row({key:id+'-control',w:128,h:28,align:'center',gap:0},[
-            field({w:128}),
-            ui.iconButton({key:id+'-presets',icon:'chevron-down',size:'small',variant:'ghost',
-              label:'选择'+title,help:'从预设选择'+title,onPress:openPresets,pin:{right:2,top:2}})
-          ]),
-          button('确定',apply)
-        ]
-      }
-      function range(k,title,values){
-        const limit=k==='maxRows',unit=limit?' 条':' 天'
-        const list=values.slice()
-        if(c[k]&&!list.includes(c[k]))list.push(c[k])
-        list.sort((a,b)=>a-b)
-        const id=only+'-'+k
-        const options=list.map(n=>[n,n+unit])
-        if(!limit)options.unshift([0,'不限'])
-        parts.push(setting(title,limit?'每页显示的会话数。':'只显示近段时间'+title.slice(0,2)+'的会话。',
-          number(k,title,limit?1:0,unit.trim(),options)))
+      function range(k,title){
+        parts.push(setting(title,'只显示最近几天内'+title.slice(0,2)+'的会话，0 天表示不限。',
+          spinner(only+'-'+k,title,'天',c[k],0,9999,value=>patch({[k]:value}))))
       }
       const examples=[preview(labels[only],sample(only))]
       parts.push(block(labels[only]+'分组标题预览',null,ui.col({gap:4},examples)))
@@ -220,37 +235,50 @@ function registerSettings(ctx,host,changed,store){
       if(!status){
         parts.push(setting('优先排序','置顶始终在前。',chips('priority',Array.from(new Set([...c.priority,'running','unread'])),
           c.priority,{running:'运行中优先',unread:'未读优先'},(_,priority)=>patch({priority}))))
-        range('updatedDays','更新时间',[1,7,14,30,90])
-        range('createdDays','创建时间',[1,7,14,30,90])
+        range('updatedDays','更新时间')
+        range('createdDays','创建时间')
       }
-      range('maxRows','最多显示',[5,10,20,50])
+      parts.push(setting('最多显示','每页显示的会话数。',
+        spinner(only+'-maxRows','最多显示','条',c.maxRows,1,9999,maxRows=>patch({maxRows}))))
       if(!status)parts.push(setting('例外开关','只影响时间筛选，仍占用分页名额。',flag('keep','始终显示置顶、运行中和未读的会话')))
-      const lists=project?g.projects:[{key:only,name:labels[only],children:g[only]}]
+      if(project)switchRow('showEmptyProjects','显示没有会话的项目')
+      const lists=project?g.projects.filter(x=>c.showEmptyProjects||x.children.length):[{key:only,name:labels[only],children:g[only]}]
       const signature=JSON.stringify([snap.server,c])
       if(pages.get(only)?.signature!==signature)pages.set(only,{signature,limits:new Map()})
       const limits=pages.get(only).limits,rows=[]
+      let remaining=previewLimit
       for(const list of lists){
+        if(!remaining){rows.push(weak('...'));break}
         const all=eligible(list.children,c,now,status,false,p.orders[snap.server+':'+list.key])
-        const shown=all.slice(0,limits.get(list.key)||c.maxRows)
+        const requested=limits.get(list.key)||c.maxRows
+        const shown=all.slice(0,Math.min(requested,remaining))
+        remaining-=shown.length
         rows.push(weak(list.name+' · '+shown.length+' / '+all.length))
         if(!shown.length)rows.push(weak('暂无会话'))
         for(const x of shown)rows.push(ui.row({gap:6,align:'center',h:26},[
           ui.text(x.title||'新会话',{size:12,grow:1,shrink:true,truncate:true}),
           weak([x.pin&&'置顶',x.busy&&'运行中',x.unread&&'未读',x.pending&&'待处理',x.error&&'错误',!project&&x.projectName].filter(Boolean).join(' · '))
         ]))
-        if(all.length>c.maxRows)rows.push(loadRow(shown.length,all.length,c.maxRows,n=>{limits.set(list.key,n);redraw()}))
+        const changePage=n=>{limits.set(list.key,n);redraw()}
+        const clipped=!remaining&&shown.length<all.length
+        if(clipped){
+          if(requested>c.maxRows)rows.push(ui.row({role:'button',label:'回到首屏',focusable:true,
+            hover:'surface-hover',onPress:()=>changePage(c.maxRows)},[weak('回到首屏')]))
+        }else if(all.length>c.maxRows)rows.push(loadRow(shown.length,all.length,c.maxRows,changePage))
         if(all.length<list.children.length)rows.push(weak('另有 '+(list.children.length-all.length)+' 条被时间筛选隐藏，仍可搜索'))
+        if(clipped){rows.push(weak('...'));break}
       }
       parts.push(block('分页预览 · 最多显示 '+c.maxRows+' 条',null,ui.col({w:'full',gap:4},rows.length?rows:[weak('暂无项目')])))
       function switchRow(k,title){
         parts.push(setting(title,null,ui.switch({label:title,checked:c[k],onChange:e=>patch({[k]:e.checked})})))
       }
-      switchRow('duration','运行中显示耗时')
+      if(only!=='unread')switchRow('duration','运行中显示耗时')
       if(only!=='running')switchRow('unreadDuration','显示上次回复耗时')
       const field=project?'projectSummary':'headerSummary'
+      const statuses=c[field].filter(k=>k!=='projects'&&k!=='sessions')
       parts.push(setting('会话状态图标','顺序和颜色跟随'+(project?'项目行':'分组标题')+'，勾选要在会话名前显示的状态。',
-        c[field].filter(k=>c[field+'DotColors'][k]).map(k=>check(names[k],c.sessionStatuses.includes(k),
-          on=>patch({sessionStatuses:Object.keys(c[field+'DotColors']).filter(v=>v===k?on:c.sessionStatuses.includes(v))})))))
+        statuses.map(k=>check(names[k],c.sessionStatuses.includes(k),
+          on=>patch({sessionStatuses:statuses.filter(v=>v===k?on:c.sessionStatuses.includes(v))})))))
       switchRow('line','显示时间行')
       if(c.line){
         const order=c.reverse?['updated','created']:['created','updated']
@@ -259,7 +287,8 @@ function registerSettings(ctx,host,changed,store){
             weak('⠿'),flag(k,k==='created'?'创建时间':'更新时间'),flag(k+'Label','Aa')
           ]),xs=>patch({reverse:xs[0]==='updated'})))))
         parts.push(setting('时间显示格式',null,segments('时间显示格式',formats.map((name,i)=>[i,name]),c.format,v=>patch({format:+v}))))
-        if(!c.format)parts.push(setting('相对时间范围','超过此天数显示具体日期。',number('relativeDays','相对时间范围',1,'天')))
+        if(!c.format)parts.push(setting('相对时间范围','超过此天数显示具体日期。',
+          spinner(only+'-relativeDays','相对时间范围','天',c.relativeDays,1,9999,relativeDays=>patch({relativeDays}))))
       }
       const samples=[{busy:true,pending:true},{unread:true,error:true},{}]
       parts.push(block('会话行预览',null,ui.col({gap:6},samples.map((sample,i)=>{
@@ -268,7 +297,7 @@ function registerSettings(ctx,host,changed,store){
         return ui.col({gap:2},[ui.row({align:'center',gap:5},[...row.icons,ui.text(['检查项目配置','整理会话记录','更新说明文档'][i],{size:12,grow:1}),row.time]),row.info?weak(row.info):null])
       }))))
       if(project){
-        const previews=['opencode-plugins','示例项目','空项目'].map((name,i)=>{
+        const previews=['opencode-plugins','示例项目',...(c.showEmptyProjects?['空项目']:[])].map((name,i)=>{
           const item={name,key:'sample-'+i}
           return preview(item.name,[{running:1,pending:2,sessions:6,unread:3},{sessions:5,error:2,unread:2},{}][i],item)
         })
@@ -279,13 +308,25 @@ function registerSettings(ctx,host,changed,store){
       return parts
     }
     function display(){
-      nodes.push(card([setting('隐藏原始的会话',p.hideNativeSessions?'当前 Desktop 不支持单独隐藏原生列表，已保留偏好。':'保留 OpenCode 原生项目和会话列表。',[
+      nodes.push(card([setting('隐藏原始的会话',p.hideNativeSessions?'当前 Desktop 无法单独隐藏原生「项目」区，开关仅保存偏好。':'保留 OpenCode 原生项目和会话列表。',[
         weak(p.hideNativeSessions?'开启':'关闭'),
         ui.switch({key:'hide-native',label:'隐藏原始的会话',checked:p.hideNativeSessions,onChange:e=>set({hideNativeSessions:e.checked})})
       ])],'native'))
+      nodes.push(card([block('不显示的项目','运行中、未读、项目、最近、对话都会隐藏所选目录及其子目录中的项目和会话。保留会话历史。',
+        ui.col({w:'full',gap:8},[
+          ui.row({w:'full',gap:8,align:'center',wrap:true},[
+            ui.field({key:'hidden-path',editor:directory,label:'目录路径',placeholder:'输入完整目录路径',grow:1,shrink:true,minW:150,size:'small',onSubmit:addDirectory}),
+            button('选择目录',pickDirectory,{variant:'outline'}),
+            button('添加',addDirectory,{variant:'primary'})
+          ]),
+          ...p.hiddenDirectories.map(path=>ui.row({w:'full',align:'center',gap:8},[
+            ui.text(path,{size:12,grow:1,shrink:true,minW:0,truncate:true,help:path}),
+            button('移除',()=>set({hiddenDirectories:store.get().hiddenDirectories.filter(x=>x!==path)}))
+          ]))
+        ]))],'hidden-directories'))
       section(0,()=>[
         ...[['running','有会话正在运行时列在侧栏，和项目、最近使用相同的会话样式。'],
-          ['unread','列出所有尚未查看的会话，打开会话后移出分组。'],
+          ['unread','列出未读、待处理或出错的会话。同一会话只显示一次。'],
           ['recent','只显示项目内的近期会话，不包含「对话」中的无项目会话。'],
           ['chats','集中显示未关联项目的会话，不再混入「最近」。']].map(([k,desc])=>{
           const title='显示「'+labels[k]+'」分组'
@@ -384,20 +425,12 @@ function registerSettings(ctx,host,changed,store){
 
     function nav(){
       const n=p.nav,save=patch=>set({nav:{...n,...patch}})
-      async function navGap(){
-        const v=await prompt('距左侧会话框距离（0–999 px）',n.distance)
-        if(v==null)return
-        const text=String(v).trim()
-        const value=Number(text)
-        if(/^\d+$/.test(text)&&value<=999)save({distance:value})
-        else host.notify('请输入 0–999 的整数')
-      }
       nodes.push(card([
         setting('会话导航','在正文左侧显示提问导航，点击即可跳转。',
           check('显示会话导航',n.show,show=>save({show}))),
         ...(n.show?[
-          setting('距左侧会话框','导航横杆与左侧会话框的间距，单位为 px（0–999）。',
-            button((n.distance??32)+' px',navGap,{key:'nav-distance',variant:'outline',help:'填写距左侧会话框的距离（0–999 px）'})),
+          setting('距左侧会话框','范围 -500～999 px，负数向左移动。',
+            spinner('nav-distance','距左侧会话框距离（px）','px',n.distance,-500,999,distance=>save({distance}))),
           setting('横杆长度','当前或悬停的横杆会放大显示。',
             segments('横杆长度',[[12,'短'],[17,'标准'],[22,'长']],n.length,v=>save({length:+v}))),
           setting('横杆间距','调整横杆之间的垂直间距。',
@@ -407,7 +440,7 @@ function registerSettings(ctx,host,changed,store){
         ]:[])
       ]))
       if(!n.show)return
-      const previewGap=Math.round(Math.min(999,Math.max(0,Number.isFinite(n.distance)?n.distance:32))*.5)
+      const previewGap=Math.max(0,Math.round(n.distance*.5))
       nodes.push(ui.col({w:'full',gap:10,fill:'surface-1',border:'border-weak',borderWidth:1,radius:10,px:14,py:12},[
         ui.row({w:'full',align:'center',gap:8},[
           ui.text('效果预览',{size:12,weight:'medium',color:'text-base',grow:1}),
@@ -421,7 +454,7 @@ function registerSettings(ctx,host,changed,store){
             ui.text('会话框',{size:10,color:'text-weak'})
           ]),
           ui.box({key:'nav-preview-gap',w:previewGap,h:1,shrink:false}),
-          ui.col({gap:n.gap,align:'start',shrink:false},[1.4,1.85,2.6,1.85,1.4].map(m=>
+          ui.col({gap:n.gap,align:'start',shrink:false,...(n.distance<0?{pin:{left:Math.max(16,100+Math.round(n.distance*.5)),top:20}}:{})},[1.4,1.85,2.6,1.85,1.4].map(m=>
             ui.box({w:n.length*m,h:3,radius:2,fill:m===2.6?'text-strong':'text-weaker'})))
         ]),
         ui.text('点击横杆跳转到提问，较早的历史由 Desktop 加载。窄窗口自动隐藏。',
@@ -437,7 +470,8 @@ function registerSettings(ctx,host,changed,store){
   }
   ctx.AddDialog({id:'project-icon',title:'项目图标',size:'large',onDismiss:()=>{draft=null},
     render:view=>view.Memo('icon-editor',changed.Version(),()=>render(true))})
-  ctx.AddSettingsPage({id:'groups',title:'会话分组',render:view=>view.Memo('settings',changed.Version(),()=>render())})
+  // 编辑器聚焦和光标移动不会改变设置版本，整页缓存会丢失这些更新。
+  ctx.AddSettingsPage({id:'groups',title:'会话分组',render:()=>{changed.Version();return render()}})
 }
 
 module.exports={registerSettings}

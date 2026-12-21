@@ -105,7 +105,9 @@ function registerSidebar(ctx,host,changed,store,layout,metrics){
     if(!s)return
     trackDraft(s)
     const key=s.serverId+':'+s.id
-    if(store.get().flags[key]?.unread)ops.flag(key,{unread:false})
+    const p=store.get(),flag=p.flags[key],project=s.serverId+':project:'+s.projectId
+    if(p.closedProjects.includes(project))store.set({closedProjects:p.closedProjects.filter(k=>k!==project)})
+    if(flag?.closed||flag?.unread)ops.flag(key,{closed:false,...(flag.unread?{unread:false}:{})})
   })
   function scopeFor(b){
     if(!b||b.server!==host.current())return []
@@ -133,7 +135,9 @@ function registerSidebar(ctx,host,changed,store,layout,metrics){
   })
   function render(){
     const snapshot=layout?.snapshot?.()
-    const measuredWidth=sidebarWidth(snapshot)
+    const outerWidth=sidebarWidth(snapshot)
+    const measuredWidth=Math.min(snapshot?.sidebarSections?.width??Infinity,
+      outerWidth!=null?outerWidth-32:metrics.sidebarWidth!=null?metrics.sidebarWidth-24:Infinity)
     const measuredHeight=sidebarHeight(snapshot)
     const availableHeight=measuredHeight??fallbackHeight(host,metrics)
     const p=store.get(),now=system.Now(),nodes=[]
@@ -145,37 +149,52 @@ function registerSidebar(ctx,host,changed,store,layout,metrics){
       expanded={...expanded}
       redraw()
     }
-    function toolbar(){
+    function exitBatch(){
+      if(!batch||batch.busy)return
+      expanded=batch.before
+      batch=null
+      redraw()
+    }
+    const batchKeys={keys:['Escape'],onKey:e=>{if(e.keyName==='Escape')exitBatch()}}
+    function selectedKeys(b){
+      return scopeRows.filter(x=>b.selected.includes(x.key)).map(x=>x.key)
+    }
+    async function batchMenu(e){
+      if(!batch||batch.busy)return
       const b=batch,keys=displayed.map(x=>x.key)
       const all=keys.length>0&&keys.every(k=>b.selected.includes(k))
-      const selected=scopeRows.filter(x=>b.selected.includes(x.key)).map(x=>x.key)
-      const n=selected.length
-      async function submit(action){
-        if(b.busy||!n)return
-        const targets=selected.slice()
-        b.busy=true
+      const targets=selectedKeys(b)
+      const actions=[['read','标为已读'],['unread','标为未读'],['archive','归档'],['delete','删除']]
+      const action=await host.svc('Menu').OpenAsync({x:e.x,y:e.y,items:[
+        {id:'all',title:all?'取消全选':'全选',enabled:keys.length>0},{kind:'separator'},
+        ...actions.map(([id,title])=>({id,title,enabled:targets.length>0,danger:id==='delete'}))
+      ]})
+      if(!action||batch!==b||b.busy||b.server!==host.current())return
+      if(action==='all'){
+        b.selected=all?b.selected.filter(k=>!keys.includes(k)):Array.from(new Set([...b.selected,...keys]))
         redraw()
-        try{
-          const result=await ops.run(scopeRows,targets,action,()=>{
-            if(batch!==b)return []
-            return scopeFor(b).filter(x=>b.selected.includes(x.key)).map(x=>x.key)
-          })
-          const live=new Set(scopeFor(b).map(x=>x.key))
-          b.selected=b.selected.filter(k=>live.has(k)&&!result.succeeded.includes(k))
-        }finally{b.busy=false;redraw()}
+        return
       }
-      return ui.frame({direction:'col',stickyTop:0,fill:'bg-weak',gap:3,py:4},[
-        weak(b.name+' · 已选 '+n+' 个会话'),
-        ui.row({wrap:true},[
-          button(all?'取消选择':'全选',()=>{
-            if(b.busy)return
-            b.selected=all?b.selected.filter(k=>!keys.includes(k)):Array.from(new Set([...b.selected,...keys]))
-            redraw()
-          },{disabled:b.busy}),
-          button('完成',()=>{expanded=b.before;batch=null;redraw()},{disabled:b.busy}),
-          ...[['read','标为已读'],['unread','标为未读'],['archive','归档'],['delete','删除']].map(([id,t])=>
-            button(t,()=>submit(id),{disabled:!n||b.busy,variant:id==='delete'?'danger':'ghost'}))
-        ])
+      if(!targets.length||!actions.some(([id])=>id===action))return
+      b.busy=true
+      redraw()
+      try{
+        const result=await ops.run(scopeFor(b),targets,action,()=>{
+          if(batch!==b)return []
+          return scopeFor(b).filter(x=>b.selected.includes(x.key)).map(x=>x.key)
+        })
+        const live=new Set(scopeFor(b).map(x=>x.key))
+        b.selected=b.selected.filter(k=>live.has(k)&&!result.succeeded.includes(k))
+      }finally{b.busy=false;redraw()}
+    }
+    function toolbar(){
+      const n=selectedKeys(batch).length
+      return ui.frame({key:'batch-toolbar',direction:'col',w:'full',h:48,align:'start',gap:2,
+        onContextMenu:batchMenu,help:'右键打开批量菜单，Esc 退出'},[
+        ui.row({w:'full',h:18,align:'center',pl:9},[
+          ui.text(batch.name+' · 已选 '+n+' 个会话',{size:12,color:'text-weak',shrink:true,truncate:true})
+        ]),
+        button('退出',exitBatch,{key:'batch-exit',disabled:batch.busy,help:'退出批量选择 (Esc)'})
       ])
     }
     const manualGroups=new Set(Object.keys(p.orders).map(orderGroup))
@@ -195,7 +214,7 @@ function registerSidebar(ctx,host,changed,store,layout,metrics){
     if(reset){searchFolded=[];lastSearch=filter;focus=0}
     const result=searching?search(snap,{...q,text:editor.Text()}):null
     const g=result?groups({...snap,sessions:result.rows}):groups(snap)
-    if(result)g.projects=g.projects.filter(x=>x.children.length)
+    if(result||!p.config.projects.showEmptyProjects)g.projects=g.projects.filter(x=>x.children.length)
     const seen=new Set(),indices=[]
     matches=[]
     const projects=ordered(g.projects,p.orders[snap.server])
@@ -295,7 +314,7 @@ function registerSidebar(ctx,host,changed,store,layout,metrics){
           if(project)remember(host.create(project))
           else task.spawn(async()=>remember(await host.createChat()))
         },{help:'新建会话',revealOnHover:true,w:22}))
-        actions.push(button('☑',()=>begin(key,name),{label:name+' · 批量选择',help:'批量选择',revealOnHover:true,w:22}))
+        actions.push(button('☑',()=>begin(key,name),{label:name+' · 批量选择',help:'批量选择',focusReturn:'batch-exit',revealOnHover:true,w:22}))
         if(!project)actions.push(button('⚙',()=>ops.quick(key,'options-'+key),{key:'options-'+key,help:'分组设置',w:24}))
       }
       const group=project?'projects':'sections'
@@ -303,9 +322,10 @@ function registerSidebar(ctx,host,changed,store,layout,metrics){
         if(project)store.set({orders:{...p.orders,[snap.server]:reorder(projects.map(x=>x.key),from,to,pos)}})
         else store.set({order:reorder(p.order,from,to,pos)})
       }
-      const title=ui.text(name,{truncate:true,shrink:true,minW:project?38:0,weight:'semibold'})
+      const title=ui.text(name,{truncate:true,shrink:!!project,minW:project?38:0,weight:'semibold'})
       const buttons=actions.length*27+2
-      const available=(measuredWidth??216)-buttons-(project?102:34+name.length*14)
+      // Without a measurement let the native row clip to the actual space.
+      const available=measuredWidth-buttons-(project?102:34+name.length*14)
       const headerRow=ui.row({
         key,w:'full',h:height,align:'center',gap:5,pl:project?8:0,pr:2,radius:6,
         hoverGroup:true,hover:'surface-hover',focusable:true,onPress:fold,help:project?.directory,
@@ -314,7 +334,7 @@ function registerSidebar(ctx,host,changed,store,layout,metrics){
       },[
         ui.text(closed?'›':'⌄',{size:11,color:'text-weak',w:12,shrink:false}),
         project?badge(ui,p,project):null,title,
-        available!=null&&available>0?inlineSummary(items,{shrink:false},available):null,ui.box({grow:1}),...actions,
+        available>0?inlineSummary(items,{shrink:!Number.isFinite(available),minW:0},available):null,ui.box({grow:1}),...actions,
         insertion(group,key),preview(group,key,name,height)
       ])
       if(!project||batch)return headerRow
@@ -364,7 +384,7 @@ function registerSidebar(ctx,host,changed,store,layout,metrics){
           if(!batch.busy){batch.selected=toggle(batch.selected,x.key);redraw()}
         }
         const manual=!searching&&!batch
-        const wrapper={key:key+'-'+x.key,w:'full',cursor:lifted(orderKey,x.key)?'grabbing':'default',onPress:press,onContextMenu:batch?undefined:e=>ops.menu(e,x)}
+        const wrapper={key:key+'-'+x.key,w:'full',cursor:lifted(orderKey,x.key)?'grabbing':'default',onPress:press,onContextMenu:batch?batchMenu:e=>ops.menu(e,x,sorted)}
         const content=manual?ui.row:ui.frame
         const filled=(searching?matches[focus]?.key===x.key:snap.active===x.id)?'surface-selected':undefined
         const node=content({w:'full',h:height,py:4,pl:indent,pr:4,
@@ -418,7 +438,6 @@ function registerSidebar(ctx,host,changed,store,layout,metrics){
     ])
     if(batch){
       const k=batch.key
-      const index=nodes.length
       if(k==='projects'){
         if(header(k,labels[k],projects)){
           for(const project of projects)if(header(project.key,project.name,project.children,project))list(project.key,project.children,project)
@@ -429,7 +448,6 @@ function registerSidebar(ctx,host,changed,store,layout,metrics){
         const project=projects.find(x=>x.key===k)
         if(project&&header(k,project.name,project.children,project))list(k,project.children,project)
       }
-      nodes.splice(index+1,0,{key:'batch',height:84,render:toolbar})
     }else{
       if(result)append('search-summary',18,()=>weak(result.error||scopes[q.scope]+' · '+result.rows.length))
       for(const key of p.order){
@@ -443,7 +461,8 @@ function registerSidebar(ctx,host,changed,store,layout,metrics){
     const target=reset?0:reveal?indices[focus]:undefined
     reveal=false
     scheduleClock(nextClockDelay(snap.sessions,Object.values(p.config),now))
-    return drawViewport(nodes,bar,availableHeight,changed.Version()+':'+editor.Version()+':'+clock.Version(),filter,target)
+    return drawViewport(nodes,batch?toolbar():bar,availableHeight,changed.Version()+':'+editor.Version()+':'+clock.Version(),filter,target,
+      batch?{...batchKeys,onContextMenu:batchMenu}:null)
   }
   ctx.AddSlot({id:'project-groups-sidebar',at:'sidebar.section',render:view=>view.Memo('groups',changed.Version()+':'+editor.Version()+':'+clock.Version(),render)})
 }

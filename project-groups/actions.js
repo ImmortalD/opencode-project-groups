@@ -1,6 +1,6 @@
 const {execute}=require('./batch')
 const {sorts,formats}=require('./query')
-const {groups,labels}=require('./groups')
+const {groups,labels,hasProject}=require('./groups')
 const {toggle}=require('./controls')
 const item=(id,title,checked)=>({id,title,checked})
 const sep={kind:'separator'}
@@ -58,12 +58,33 @@ function actions(host,store){
     if(result.failed.length)notify(result.failed.length+' 个会话操作失败，请检查连接和写入权限')
     return result
   }
+  function closeRows(rows,project){
+    const tabs=svc('Tabs'),server=current(),p=store.get()
+    const ids=new Set(rows.map(x=>x.id))
+    const path=dir=>String(dir||'').replace(/\\/g,'/').replace(/\/+$/,'').replace(/^[A-Za-z]:.*/,s=>s.toLowerCase())
+    const directory=path(project?.directory)
+    for(const t of tabs.List()){
+      if(t.server!==server)continue
+      if(t.sessionId?ids.has(t.sessionId):directory&&path(t.directory)===directory)tabs.Close(t.id)
+    }
+    if(project){
+      store.set({closedProjects:Array.from(new Set([...p.closedProjects,project.key]))})
+    }else{
+      const flags={...p.flags}
+      for(const row of rows)flags[row.key]={...flags[row.key],closed:true}
+      store.set({flags})
+    }
+  }
   async function projectMenu(e,project){
     const id=await svc('Menu').OpenAsync({x:e.x,y:e.y,items:[
       {...item('explorer','文件资源管理器'),icon:'folder'},sep,
-      {...item('copy-path','复制路径'),icon:'copy'}
+      {...item('copy-path','复制路径'),icon:'copy'},sep,item('close-project','关闭')
     ]})
     if(!id||project.serverId!==current())return
+    if(id==='close-project'){
+      const rows=host.snapshot().sessions.filter(s=>s.projectId===project.id)
+      return closeRows(rows,project)
+    }
     const path=project.directory
     if(!path)return notify('项目路径不可用')
     if(id==='copy-path'){
@@ -79,11 +100,11 @@ function actions(host,store){
     }catch{}
     notify('无法打开文件资源管理器')
   }
-  async function menu(e,x){
+  async function menu(e,x,sorted){
     const options=[item('rename','重命名'),item('pin',x.pin?'取消置顶':'置顶'),
       item(x.unread?'read':'unread',x.unread?'标记为已读':'标记为未读'),sep,
       sub('复制',[item('copy-id','会话 ID'),item('copy-title','会话标题'),
-        ...(require('./groups').hasProject(x.projectId)?[item('copy-projectId','关联项目 ID')]:[])]),
+        ...(hasProject(x.projectId)?[item('copy-projectId','关联项目 ID')]:[])]),
       sep,item('close','关闭标签页'),item('others','关闭其他标签页'),item('below','关闭下方标签页'),sep,
       sub('隐藏',[item('hide','收到回复前隐藏'),item('archive','归档')]),
       {...item('delete','删除…'),danger:true}]
@@ -93,11 +114,15 @@ function actions(host,store){
     if(id==='pin')return flag(x.key,{pin:!x.pin})
     if(id==='hide')return flag(x.key,{hidden:true,idle:x.idle||0})
     if(['close','others','below'].includes(id)){
-      const tabs=svc('Tabs'),list=tabs.List().filter(t=>t.server===x.serverId&&t.sessionId)
-      const pos=list.findIndex(t=>t.sessionId===x.id)
-      if(pos<0)return notify('当前会话没有打开的标签页')
-      list.forEach((t,i)=>{if(id==='close'?i===pos:id==='others'?i!==pos:i>pos)tabs.Close(t.id)})
-      return
+      const live=new Map(host.snapshot().sessions.map(s=>[s.id,s]))
+      const pos=sorted.findIndex(row=>row.key===x.key)
+      if(pos<0||!live.has(x.id)||live.get(x.id).projectId!==x.projectId)return
+      const targets=sorted.filter((row,i)=>{
+        const s=live.get(row.id)
+        if(!s||row.serverId!==x.serverId||row.projectId!==x.projectId||s.projectId!==x.projectId)return false
+        return id==='close'?i===pos:id==='others'?i!==pos:i>pos
+      })
+      return closeRows(targets)
     }
     return run([x],[x.key],id)
   }
