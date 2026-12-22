@@ -324,7 +324,7 @@ test('会话导航距左侧会话框可在设置中填写px，保存后横向重
 })
 
 test('侧栏分组挂在 section 槽位，有测量时输出有界的原生滚动容器',async()=>{
-  const a=fixture()
+  const a=fixture({seed:{hideNativeSessions:false}})
   await a.ready
   assert.ok(a.slots['sidebar.section'],'slot anchored at sidebar.section')
   const initial=a.render('sidebar.section')

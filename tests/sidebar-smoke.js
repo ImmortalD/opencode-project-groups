@@ -55,6 +55,8 @@ try{
   assert.ok(!full.some(n=>n.text==='…'))
   assert.ok(full.every(n=>n.rect[0]+n.rect[2]<=rect(wide,'options-projects')[0]))
   for(const [size,start] of [['1440x900',base],['1060x650',run([],'1060x650')]]){
+    assert.equal(start.find(n=>n.key==='sidebar-list').rect[3],0,'隐藏原生项目区 '+size)
+    assert.ok(start.find(n=>n.key==='home').rect[3]>0)
     const [vx,vy0,vw,vh0]=rect(start,'sidebar-scroll')
     const bottom=run([{type:'wheel',t:.3,x:vx+vw/2,y:vy0+vh0/2,dy:-5000}],size)
     const [,vy,,vh]=rect(bottom,'sidebar-scroll')
@@ -67,7 +69,7 @@ try{
     assert.deepEqual(rect(dragged,'sidebar-toolbar'),rect(start,'sidebar-toolbar'))
     assert.ok(rect(dragged,'sidebar-thumb')[1]>rect(start,'sidebar-thumb')[1])
   }
-  const resized=run(drag(base,'sidebar-resize',45))
+  const resized=run(drag(base,'sidebar-resize',-120))
   const wheel={type:'wheel',t:.1,x:80,y:330,dy:-260}
   const projectPage=run([wheel])
   const source=projectPage.find(n=>n.key?.startsWith('local:project:')&&n.key.includes('-local:'))
@@ -85,7 +87,8 @@ try{
   const endY=scrollTop+scrollHeight-6
   const edge=run([{type:'down',t:.1,x:100,y:startY},{type:'move',t:.2,x:100,y:endY},{type:'up',t:1.7,x:100,y:endY}])
   assert.ok(rect(edge,'sidebar-thumb')[1]>rect(base,'sidebar-thumb')[1],'会话拖到边缘自动滚动')
-  assert.equal(rect(resized,'sidebar-scroll')[3],rect(base,'sidebar-scroll')[3]+45)
+  assert.equal(rect(resized,'sidebar-scroll')[3],rect(base,'sidebar-scroll')[3]-120)
+  assert.ok(resized.find(n=>n.key==='sidebar-list').rect[3]>0,'上拖分隔条恢复原生项目区')
   assert.ok(rect(base,'sidebar-search-icon'),'搜索框前显示放大镜图标')
   assert.ok(!base.some(n=>n.key==='search-⌄'),'不再显示搜索范围切换按钮')
   const [x,y,w,h]=rect(base,'sidebar-search')

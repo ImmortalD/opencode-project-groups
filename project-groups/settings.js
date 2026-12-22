@@ -308,7 +308,7 @@ function registerSettings(ctx,host,changed,store){
       return parts
     }
     function display(){
-      nodes.push(card([setting('隐藏原始的会话',p.hideNativeSessions?'当前 Desktop 无法单独隐藏原生「项目」区，开关仅保存偏好。':'保留 OpenCode 原生项目和会话列表。',[
+      nodes.push(card([setting('隐藏原始的会话',p.hideNativeSessions?'会话分组占满侧栏下方区域，向上拖动底部分隔条可恢复原生列表。':'保留 OpenCode 原生项目和会话列表。',[
         weak(p.hideNativeSessions?'开启':'关闭'),
         ui.switch({key:'hide-native',label:'隐藏原始的会话',checked:p.hideNativeSessions,onChange:e=>set({hideNativeSessions:e.checked})})
       ])],'native'))

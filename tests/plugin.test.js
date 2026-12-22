@@ -64,7 +64,7 @@ test('搜索框前显示静态放大镜图标，不再提供搜索范围切换',
   assert.match(a.render().find(n=>/^全部会话 · \d+/.test(n.text||''))?.text||'',/^全部会话 · \d+/)
 })
 test('长列表共用一个滚动条，拖到底定位末行，搜索缩短后隐藏',async()=>{
-  const a=fixture({beforeInit:s=>{
+  const a=fixture({seed:{config:{chats:{maxRows:25}}},beforeInit:s=>{
     const api=s.Server.RequestAsync
     s.Server.RequestAsync=async(...args)=>args[1]==='/api/project'?api(...args):{ok:true,json:{data:Array.from({length:75},(_,i)=>({id:String(i),time:{},title:'测试'+i}))}}
   }})
@@ -80,8 +80,24 @@ test('长列表共用一个滚动条，拖到底定位末行，搜索缩短后�
   get('sidebar-search').editor.SetText('没有结果')
   assert.ok(!get('sidebar-thumb'))
 })
+test('隐藏原生列表时填满侧栏，关闭时恢复上次拖动高度，不改标签页',async()=>{
+  const a=fixture({seed:{sidebarHeight:350}})
+  await a.ready
+  const height=()=>a.render()[0].h
+  const toggle=checked=>a.render('groups').find(n=>n.key==='hide-native').onChange({checked})
+  assert.equal(height(),674)
+  toggle(false)
+  assert.equal(height(),350)
+  assert.ok(a.render('groups').some(n=>n.text==='保留 OpenCode 原生项目和会话列表。'))
+  toggle(true)
+  a.setBounds('sidebarContent',{x:11,y:48,width:238,height:800})
+  assert.equal(height(),774)
+  assert.equal(a.prefs().sidebarHeight,350)
+  assert.deepEqual(a.opened,[])
+  assert.deepEqual(a.writes,[])
+})
 test('向下拖动底边只在松手保存高度，取消不改变已保存值',async()=>{
-  const a=fixture()
+  const a=fixture({seed:{hideNativeSessions:false}})
   await a.ready
   const get=key=>a.render().find(x=>x.key===key)
   const initial=get('sidebar-scroll').h
@@ -218,7 +234,7 @@ test('没有Layout.Bounds时不启动进程或脚本，侧栏用默认高度渲�
   assert.equal(spawned,0)
 })
 test('缺少布局边界时按父窗口逻辑高度估算侧栏高度，可拖到底部',async()=>{
-  const a=fixture({beforeInit:s=>{
+  const a=fixture({seed:{hideNativeSessions:false},beforeInit:s=>{
     delete s.Layout.Bounds
     s.Windows.ParentBounds=()=>({width:2506,height:1843,scale:1.5})
   }})
@@ -235,7 +251,7 @@ test('缺少布局边界时按父窗口逻辑高度估算侧栏高度，可拖�
   assert.equal(get('sidebar-scroll').h,935)
 })
 test('缺少布局边界时用窗口 overlay 高度估算侧栏高度，可拖到底部',async()=>{
-  const a=fixture({beforeInit:s=>{
+  const a=fixture({seed:{hideNativeSessions:false},beforeInit:s=>{
     delete s.Layout.Bounds
     s.Windows.ParentBounds=()=>({})
   }})

@@ -29,7 +29,7 @@ function fallbackHeight(host,metrics){
   const observed=Number(metrics?.height)
   if(Number.isFinite(observed)&&observed>0){
     const estimate=Math.max(80,Math.round(observed)-178)
-    if(estimate>=240)return estimate
+    return estimate
   }
   try{
     const bounds=host.svc('Windows')?.ParentBounds?.()
@@ -37,7 +37,7 @@ function fallbackHeight(host,metrics){
     if(Number.isFinite(height)&&height>0){
       const logical=height/(Number.isFinite(scale)&&scale>0?scale:1)
       const estimate=Math.max(80,Math.round(logical)-178)
-      if(estimate>=240)return estimate
+      return estimate
     }
   }catch{}
   return 540

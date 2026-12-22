@@ -287,6 +287,7 @@ button.moreRows.indent{margin-left:16px}
  <div class="bulkTop" title="右键打开批量菜单，Esc 退出"><strong id="bulkCount"></strong><button id="bulkDone">退出</button></div>
 </div>
 <div id="list"></div>
+<div id="nativeList" hidden style="height:24%;overflow:auto;border-top:1px solid #dddfe4" aria-label="原生项目和会话列表"></div>
 </aside>
 <main>
 <header>OPENCODE DESKTOP　 /　 会话分组 · 交互原型</header>
@@ -335,7 +336,7 @@ button.moreRows.indent{margin-left:16px}
 <p>将鼠标移到会话上，可查看完整标题、项目、目录和时间。右键打开菜单，移到带箭头的选项上即可展开子菜单。原型支持重命名、置顶、隐藏、归档和删除，其余操作仅供预览。</p></section>
 <section><h2>05　显示与分页</h2>
 <p>运行中、未读、待处理和错误图标可同时显示在标题前。汇总中的零值自动隐藏。默认每页 5 条，每个项目单独加载。点击「更多」追加一页，「全部」展开剩余会话，全部显示后可回到首屏。</p>
-<p>Desktop 2.6.6 暂不支持单独隐藏原生项目与会话列表。这里仅演示插件区域，设置中的开关仅保存偏好。</p></section>
+<p>「隐藏原始的会话」开启后插件占满侧栏下方区域。关闭后可在分组下方查看原生项目和会话列表。</p></section>
 </main>
 <section id="chatScreen" hidden aria-label="会话视图交互演示">
 <header class="chatTop"><button id="closeChat" class="soft">← 返回设计</button><span id="chatBadge"></span><div class="chatHeading"><strong id="chatTitle"></strong><small id="chatMeta"></small></div><button id="chatNavPrefs" class="soft">导航设置</button></header>
@@ -361,7 +362,27 @@ const data=['IDEA 数据库工具订阅限制','Multica 开发者智能体团队
  return {title,id,p,created:clock-[6,3,49,74,5,8,10,7,2][id]*day,updated:clock-[3000,42*60000,3600000,32*day,2*60000,62*60000,185*60000,12*60000,35*60000][id]}
 })
 const q=$('q'),list=$('list'),tip=$('tip'),menu=$('menu'),on=id=>$(id).classList.contains('on')
-const project=x=>projects[x.p]??'未关联项目',path=x=>x.p<0?'未指定目录':(x.p===0?'D:\\Users\\admin\\Documents\\':'D:\\Code\\')+project(x)
+const project=x=>projects[x.p]??'未关联项目'
+const workspace='C:\\Users\\admin\\multica_workspaces_desktop-localhost-8080'
+const chatDir='D:\\Scratch'
+const path=x=>x.p<0?chatDir+'\\chat-'+x.id:(x.p===0?'D:\\Users\\admin\\Documents':x.p===1?'D:\\Code':workspace)+'\\'+project(x)
+const hiddenDirectories=[]
+function directoryPath(value){
+ const raw=value.trim().replace(/^"(.*)"$/,'$1')
+ if(!raw||/[\x00-\x1f]/.test(raw))return ''
+ const win=/^(?:[a-z]:[\\/]|[\\/]{2})/i.test(raw)
+ if(!win&&!raw.startsWith('/'))return ''
+ const dir=win?raw.replace(/\//g,'\\'):raw
+ const root=win?dir.match(/^(?:[a-z]:\\|\\\\[^\\]+\\[^\\]+(?:\\|$))/i)?.[0]:'/'
+ if(!root||win&&/[<>:"|?*]/.test(dir.slice(2)))return ''
+ const sep=win?'\\':'/',parts=dir.slice(root.length).split(sep).filter(Boolean)
+ return parts.some(x=>x==='.'||x==='..')?'':root+parts.join(sep)
+}
+function directoryHidden(dir){
+ const key=s=>s.startsWith('/')?s.replace(/\/?$/,'/'):s.toLowerCase().replace(/\\?$/,'\\')
+ return hiddenDirectories.some(root=>key(dir).startsWith(key(root)))
+}
+const visibleSession=x=>x&&!x.removed&&!directoryHidden(path(x))
 const time=t=>new Date(t).toLocaleString('sv-SE'),recent=()=>data.filter(x=>!x.removed).sort((a,b)=>b.updated-a.updated).map(x=>x.id)
 
 for(const title of ['优化索引','校验配置','检查构建日志','回归测试','更新依赖','整理接口说明','排查缓存问题']){
@@ -539,7 +560,8 @@ function editIcon(){openSettings('icons')}
 window.demoShapes=[['首字母 / 纯色',''],...names.map((n,i)=>[n,`<path d="${paths[i+8]}"/>`])]
 window.demoPalette=palette
 window.demoProjects=projects.map((name,i)=>({name,dir:path({p:i}),id:'p'+(i+1),color:styles[i][1],rule:0}))
-window.demoSessions=()=>data.filter(x=>!x.removed).map(x=>({...x,p:x.p<0?null:'p'+(x.p+1),busy:!!x.started}))
+window.demoSessions=()=>data.filter(visibleSession).map(x=>({...x,p:x.p<0?null:'p'+(x.p+1),busy:!!x.started}))
+window.directoryDemo={roots:hiddenDirectories,normalize:directoryPath,hidden:directoryHidden,choices:[workspace,...demoProjects.map(p=>p.dir),chatDir]}
 function showHome(show=true){
  hide()
  const home=$('home')
@@ -728,13 +750,12 @@ function statusRank(x,cfg){
 }
 const expandedLists=new Set()
 function statusListMembers(k){
- return orders.r.filter(id=>{const x=data[id];if(!x||x.removed)return false;return k==='running'?!!x.started:!!(x.unread||x.pending||x.error)})
+ return orders.r.filter(id=>{const x=data[id];if(!visibleSession(x))return false;return k==='running'?!!x.started:!!(x.unread||x.pending||x.error)})
 }
 function listBaseIds(k){
  if(k==='running'||k==='unread')return statusListMembers(k)
- if(k==='chats')return orders.r.filter(id=>data[id]&&!data[id].removed&&data[id].p<0)
- if(k==='r')return orders.r.filter(id=>data[id]&&!data[id].removed&&data[id].p>=0)
- return orders[k]??[]
+ if(k==='chats'||k==='r')return orders.r.filter(id=>visibleSession(data[id])&&(k==='chats'?data[id].p<0:data[id].p>=0))
+ return (orders[k]??[]).filter(id=>visibleSession(data[id]))
 }
 
 function rangeFor(k){
@@ -825,7 +846,7 @@ function createDemoChat(){
  notify('已在对话中新建示例会话')
 }
 function shownProjects(){
- return orders.p.filter(i=>config.projects.showEmptyProjects&&!search||orders['p'+i]?.some(id=>!data[id].removed&&(!search||search.ids.has(id))))
+ return orders.p.filter(i=>!directoryHidden(demoProjects[i].dir)&&(config.projects.showEmptyProjects&&!search||listBaseIds('p'+i).some(id=>!search||search.ids.has(id))))
 }
 function group(key,title,count,projectId){
  const folds=search?searchClosed:closed,fold=folds.has(key),isProject=projectId!=null
@@ -882,14 +903,14 @@ function toggleBatch(id){
  hide();batchSelected.has(id)?batchSelected.delete(id):batchSelected.add(id)
  const y=list.scrollTop;render();list.scrollTop=y
 }
-function batchIds(){return [...batchSelected].filter(id=>data[id]&&!data[id].removed)}
+function batchIds(){return [...batchSelected].filter(id=>visibleSession(data[id]))}
 function batchScopeLabel(scope=batchScope){
  if(!scope)return ''
  if(/^p\d+$/.test(scope))return projects[Number(scope.slice(1))]||'项目'
  return sidebarGroupLabels[scope]||''
 }
 function syncBatchUi(){
- for(const id of [...batchSelected]){const x=data[id];if(!x||x.removed)batchSelected.delete(id)}
+ for(const id of [...batchSelected])if(!visibleSession(data[id]))batchSelected.delete(id)
  $('bar').hidden=batchMode;$('bulkPanel').hidden=!batchMode;list.classList.toggle('batchView',batchMode)
  if(!batchMode)return
  $('bulkCount').textContent=`${batchScopeLabel()} · 已选 ${batchSelected.size} 个会话`
@@ -942,6 +963,18 @@ function batchRemove(kind){
 }
 function render(){
  hide();list.replaceChildren();results=[];const x=data[active]
+ const native=$('nativeList')
+ native.hidden=panel.state.hideNative
+ native.replaceChildren()
+ if(!native.hidden){
+   native.innerHTML='<div class="head">项目</div>'
+   projects.forEach((name,i)=>{
+     const group=document.createElement('details')
+     group.innerHTML=`<summary class="row">${badge(i)} ${esc(name)}</summary>`
+     for(const row of data.filter(r=>r.p===i&&!r.removed))add(group,esc(row.title),()=>openDemoSession(row.id),'row child')
+     native.append(group)
+   })
+ }
  $('current').innerHTML=`<small>当前会话　/　${project(x)}</small><strong>${esc(x.title)}</strong><small>${x.removed??'更新于 '+time(x.updated)}</small>`
  $('run').textContent=x.started?'结束当前运行':'运行当前会话'
  $('toggleDemo').textContent=(config.projects.line?'隐藏':'显示')+'项目内的会话时间'
@@ -965,7 +998,7 @@ function render(){
  try{let s=on('regex')?q.value:q.value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
  if(s&&on('word'))s='(?<![a-zA-Z0-9_])(?:'+s+')(?![a-zA-Z0-9_])'
  re=new RegExp(s,on('cc')?'u':'iu')}catch{$('msg').textContent='正则表达式无效，请检查括号或转义。';return}
- const matches=recent().filter(i=>(!scope||(scope===1?x.p>=0&&data[i].p===x.p:data[i].p<0))&&re.test(data[i].title))
+ const matches=recent().filter(i=>visibleSession(data[i])&&(!scope||(scope===1?x.p>=0&&data[i].p===x.p:data[i].p<0))&&re.test(data[i].title))
 
  const filter=JSON.stringify([q.value,scope,on('regex'),on('cc'),on('word')])
  if(wasSearching?.filter!==filter)searchClosed.clear()
@@ -1212,6 +1245,14 @@ button{cursor:pointer}
 
 .native-block{margin-top:18px}
 .native-block .card-body{padding:0}
+.directory-card{margin-top:12px;padding:14px 20px}
+.directory-entry,.directory-rule{display:flex;align-items:center;gap:8px;margin-top:9px}
+.directory-entry{flex-wrap:wrap}
+.directory-entry input{flex:1 1 180px;min-width:0;border:1px solid #d9dde4;border-radius:7px;padding:0 9px;height:32px;font:inherit}
+.directory-rule span{flex:1;min-width:0;overflow-wrap:anywhere}
+#directoryPicker{width:min(520px,90vw);padding:18px;border:1px solid #e6e8ec;border-radius:12px;color:inherit}
+#directoryPicker::backdrop{background:#17192340}
+#directoryPicker .btn{display:block;text-align:left;width:100%;height:auto;padding:9px;overflow-wrap:anywhere;white-space:normal}
 .keep-block{margin-top:12px}
 .acc-head{display:flex;align-items:center;justify-content:space-between;width:calc(100% + 16px);margin:0 -8px;padding:8px 8px;border:0;background:none;border-radius:8px;color:var(--ink);font-size:15px;font-weight:700;text-align:left}
 .acc-head:hover{background:#f4f5f7}
@@ -1697,6 +1738,22 @@ table.map{width:100%;border-collapse:collapse;font-size:12.5px;min-width:760px}
 
         <section class="top-panel" data-panel="display" role="tabpanel">
           <div class="native-block" id="nativeBlock"></div>
+          <div class="card directory-card">
+            <label class="s-title" for="directoryInput">不显示的项目</label>
+            <div class="s-desc">运行中、未读、项目、最近、对话都会隐藏所选目录及其子目录中的项目和会话。保留会话历史。</div>
+            <div class="directory-entry">
+              <input id="directoryInput" placeholder="输入完整目录路径" autocomplete="off">
+              <button class="btn" id="directoryChoose">选择目录</button>
+              <button class="btn primary" id="directoryAdd">添加</button>
+            </div>
+            <div id="directoryRules" aria-live="polite"></div>
+            <dialog id="directoryPicker" aria-labelledby="directoryTitle">
+              <div class="s-title" id="directoryTitle">选择示例目录</div>
+              <div class="s-desc">原型仅使用示例路径，不读取本机文件。</div>
+              <div id="directoryOptions"></div>
+              <button class="btn" id="directoryCancel">取消</button>
+            </dialog>
+          </div>
           <div class="keep-block" id="sidebarBlock"></div>
 
           <div class="group-section">
@@ -2038,11 +2095,48 @@ function renderSidebarBlock() {
 function renderNativeBlock() {
   const block = $('#nativeBlock');
   if (!block) return;
-  const desc = 'Desktop 2.6.6 暂不支持单独隐藏原生项目与会话列表。此开关仅保存偏好。';
+  const desc = state.hideNative?'会话分组占满侧栏下方区域。':'保留 OpenCode 原生项目和会话列表。';
   block.innerHTML = `<div class="card"><div class="card-body">${settingRow('隐藏原始的会话', desc,
     toggleSwitch({ act: 'toggle-native', checked: state.hideNative, label: '隐藏原始的会话' }) +
     `<span class="tag ${state.hideNative ? 'blue' : 'gray'}">${state.hideNative ? '开启' : '关闭'}</span>`)}</div></div>`;
 }
+
+const directories=parent.directoryDemo, directoryInput=$('#directoryInput'), directoryPicker=$('#directoryPicker');
+function refreshDirectories(){
+  $('#directoryRules').innerHTML=directories.roots.map((dir,i)=>
+    `<div class="directory-rule"><span>${esc(dir)}</span><button class="btn ghost" data-remove-dir="${i}">移除</button></div>`).join('');
+  SESSIONS=parent.demoSessions();
+  resetPagePreview();
+  renderGroupList();
+  renderIconList();
+}
+function addDirectory(){
+  const dir=directories.normalize(directoryInput.value);
+  if(!dir)return showToast('请输入完整目录路径，请勿使用 . 或 .. 路径段。');
+  if(directories.hidden(dir))return showToast('该目录已在隐藏范围内。');
+  directories.roots.push(dir);
+  directoryInput.value='';
+  refreshDirectories();
+}
+$('#directoryAdd').onclick=addDirectory;
+directoryInput.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.isComposing){e.preventDefault();addDirectory()}
+};
+$('#directoryRules').onclick=e=>{
+  const button=e.target.closest('[data-remove-dir]');
+  if(!button)return;
+  directories.roots.splice(Number(button.dataset.removeDir),1);
+  refreshDirectories();
+};
+$('#directoryOptions').innerHTML=directories.choices.map(dir=>`<button class="btn ghost">${esc(dir)}</button>`).join('');
+$('#directoryChoose').onclick=()=>directoryPicker.showModal();
+$('#directoryCancel').onclick=()=>directoryPicker.close();
+$('#directoryOptions').onclick=e=>{
+  if(!e.target.matches('button'))return;
+  directoryInput.value=e.target.textContent;
+  directoryPicker.close();
+  directoryInput.focus();
+};
 
 function groupOf(el) {
   const panel = el && el.closest ? el.closest('.group-panel[data-group]') : null;
@@ -2297,7 +2391,7 @@ function loadRowHtml(group, scopeId, shownN, totalN, pageSize, extra) {
 function paginationPreview(key, cfg) {
   const pageSize = Math.max(1, Number(cfg.maxRows) || 5);
   if (key === 'projects') {
-    const groups = PROJECTS.filter(p=>cfg.showEmptyProjects||projectRows(p.id).length).map(p => {
+    const groups = PROJECTS.filter(p=>!directories.hidden(p.dir)&&(cfg.showEmptyProjects||projectRows(p.id).length)).map(p => {
       const raw = projectRows(p.id);
       const filtered = sortedFilteredRows(raw, cfg, { applyTime: true });
       const extra = state.pageExtra.projectsBy[p.id] || 0;
@@ -2441,6 +2535,7 @@ function renderIconList() {
   if (!box) return;
   const q = state.iconQuery.trim().toLowerCase();
   const rows = PROJECTS.filter(p => {
+    if(directories.hidden(p.dir))return false;
     const kind = iconKind(p), base = iconOf(p);
     if (state.iconFilter && state.iconFilter !== kind) return false;
     const hay = [p.name, p.dir, base.color, iconKindLabel(p)].join(' ').toLowerCase();

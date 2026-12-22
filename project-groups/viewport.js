@@ -5,19 +5,22 @@ const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi))
 function viewport(store,redraw,scroll={}){
   let resizing,drag,offset=0,request,signature,measured
   return function draw(rows,toolbar,available,version,filter,focusRow,handlers){
-    const saved=store.get().sidebarHeight
+    const {sidebarHeight:saved,hideNativeSessions}=store.get()
     const max=Math.max(80,available-72)
     const limit=h=>clamp(Math.round(h),Math.min(160,max),max)
-    const total=limit(resizing?.height??(Number.isFinite(saved)?saved:available*.75))
+    // The native list gets the remaining height below sidebar.section.
+    // Keep the split height separate so toggling back restores it.
+    const split=limit(Number.isFinite(saved)?saved:available*.75)
+    const total=resizing?.height??(hideNativeSessions?available:split)
     const height=total-(toolbar?toolbar.h??32:0)-12
     const grip=ui.row({key:'sidebar-resize',h:12,w:'full',center:true,cursor:'row-resize',
-      help:'上下拖动调整会话分组高度',hover:'surface-hover',radius:5,onDrag:e=>{
+      help:hideNativeSessions?'向上拖动显示原生列表':'上下拖动调整会话分组高度',hover:'surface-hover',radius:5,onDrag:e=>{
         if(e.phase==='down'){resizing={start:total,height:total};return}
         if(!resizing)return
-        const next=limit(resizing.start+e.dy)
+        const next=hideNativeSessions&&e.dy>=-4?available:limit(resizing.start+e.dy)
         if(e.phase==='up'){
           resizing=null
-          if(!e.cancelled)store.set({sidebarHeight:next})
+          if(!e.cancelled&&next!==available)store.set({sidebarHeight:next,hideNativeSessions:false})
         }else resizing.height=next
         redraw()
       }},[ui.box({w:38,h:3,radius:2,fill:'border-strong'})])

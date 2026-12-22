@@ -55,7 +55,7 @@ test('时间排序下可拖动，会话顺序保存为手动',async()=>{
 })
 test('拖到视口边缘请求滚动，取消后不提交',async()=>{
   const a=await setup()
-  a.setBounds('sidebarContent',{x:11,y:48,width:238,height:566})
+  a.setBounds('sidebarContent',{x:11,y:48,width:238,height:431})
   const row=a.render().find(x=>x.key==='local:project:p-local:a')
   const fn=row.children[0]?.onDrag
   assert.ok(fn)
