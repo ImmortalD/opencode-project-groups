@@ -1,0 +1,117 @@
+import { tr } from '../i18n/index'
+import type { Groups, ProjectRow, Snapshot, Preferences, Row } from '../types/types'
+const labels = {
+    get running() {
+        return tr('group.running')
+    },
+    get unread() {
+        return tr('group.unread')
+    },
+    get projects() {
+        return tr('group.projects')
+    },
+    get recent() {
+        return tr('group.recent')
+    },
+    get chats() {
+        return tr('group.chats')
+    },
+}
+function hasProject(id: unknown): id is string {
+    return (
+        typeof id === 'string' &&
+        !!id &&
+        id !== 'global' &&
+        !/^scratch-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)
+    )
+}
+function groups({ server: current, projects, sessions }: Snapshot) {
+    const server = current ?? ''
+    const result: Groups = { running: [], unread: [], projects: [], recent: [], chats: [] }
+    const index = new Map<string, ProjectRow>()
+    function project(id: string, name?: string | null, directory?: string | null) {
+        if (!index.has(id)) {
+            const p = {
+                id,
+                name: name || directory?.split(/[\\/]/).pop() || id,
+                directory,
+                key: server + ':project:' + id,
+                serverId: server,
+                children: [],
+            }
+            index.set(id, p)
+            result.projects.push(p)
+        }
+        return index.get(id)!
+    }
+    for (const p of projects) if (hasProject(p.id)) project(p.id, p.name, p.directory)
+    for (const item of sessions) {
+        if (item.parentId || item.hidden || item.archived || (item.serverId && item.serverId !== server)) continue
+        const row: Row = { ...item, key: server + ':' + item.id, serverId: server }
+        if (hasProject(row.projectId)) {
+            const p = project(row.projectId, null, row.directory)
+            row.projectName = p.name
+            p.children.push(row)
+            result.recent.push(row)
+        } else result.chats.push(row)
+        if (row.busy) result.running.push(row)
+        if (row.unread || row.pending || row.error) result.unread.push(row)
+    }
+    return result
+}
+function directoryPath(value: unknown) {
+    if (typeof value !== 'string') return ''
+    const raw = value.trim().replace(/^"(.*)"$/, '$1')
+    if (!raw || /[\x00-\x1f]/.test(raw)) return ''
+    const win = /^(?:[a-z]:[\\/]|[\\/]{2})/i.test(raw)
+    if (!win && !raw.startsWith('/')) return ''
+    const path = win ? raw.replace(/\//g, '\\') : raw
+    const root = win ? path.match(/^(?:[a-z]:\\|\\\\[^\\]+\\[^\\]+(?:\\|$))/i)?.[0] : '/'
+    if (!root || (win && /[<>:"|?*]/.test(path.slice(2)))) return ''
+    const sep = win ? '\\' : '/',
+        parts = path.slice(root.length).split(sep).filter(Boolean)
+    if (parts.some((x) => x === '.' || x === '..')) return ''
+    return root + parts.join(sep)
+}
+function directoryFilter(values: string[] = []) {
+    const key = (value: unknown) => {
+        const path = directoryPath(value)
+        if (!path) return ''
+        return path.startsWith('/') ? path.replace(/\/?$/, '/') : path.toLowerCase().replace(/\\?$/, '\\')
+    }
+    const roots = values.map(key).filter(Boolean)
+    if (!roots.length) return () => false
+    return (value: unknown) => {
+        const path = key(value)
+        return roots.some((root) => path.startsWith(root))
+    }
+}
+function decorate(snap: Snapshot, p: Preferences) {
+    const closed = new Set(p.closedProjects)
+    const hidden = directoryFilter(p.hiddenDirectories)
+    for (const x of snap.projects) {
+        if (hasProject(x.id) && hidden(x.directory)) closed.add(snap.server + ':project:' + x.id)
+    }
+    const visible = (id?: string | null) => !closed.has(snap.server + ':project:' + id)
+    return {
+        ...snap,
+        projects: snap.projects.filter((x) => visible(x.id)),
+        sessions: snap.sessions
+            .filter((x) => visible(x.projectId) && !hidden(x.directory))
+            .map((x) => {
+                const key = snap.server + ':' + x.id,
+                    flag = p.flags[key] || {}
+                return {
+                    ...x,
+                    key,
+                    pin: flag.pin,
+                    hidden: flag.closed || (flag.hidden && !((x.idle ?? NaN) > (flag.idle ?? NaN))),
+                    unread:
+                        flag.unread != null && !((x.idle ?? NaN) > (flag.idle ?? NaN))
+                            ? flag.unread
+                            : x.unread && x.id !== snap.active,
+                }
+            }),
+    }
+}
+export { labels, groups, decorate, hasProject, directoryPath, directoryFilter }

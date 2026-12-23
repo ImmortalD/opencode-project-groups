@@ -1,0 +1,27 @@
+// 仅从英文目录推导键类型；运行时由 Desktop 读取 locales、选择复数形式并回退英文。
+type Catalog = typeof import('../locales/en.json')
+type PluralKey<K> = K extends `${infer Base}.other` ? Base : never
+type Message = Exclude<keyof Catalog, `${string}.one` | `${string}.other`> | PluralKey<keyof Catalog>
+let i18n: I18nService
+
+export function bindLanguage(ctx: WindowContext, invalidate: () => void) {
+    i18n = ctx.GetService('I18n')
+    i18n.Changed.Connect(invalidate)
+}
+
+export function tr(key: Message, args?: Record<string, string | number>): string {
+    return i18n.T(key, args)
+}
+
+export function selectionLabel(name: string, count: number) {
+    return tr('batch.selected', { name, count })
+}
+
+export function confirmation(action: string, count: number) {
+    return tr('batch.confirm', { action, count })
+}
+
+export function timestampLabel(value: string, label: string) {
+    if (!label) return value
+    return tr(/^\d{2,4}-/.test(value) ? 'time.dateLabel' : 'time.label', { value, label })
+}

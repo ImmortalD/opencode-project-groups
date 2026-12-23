@@ -1,0 +1,35 @@
+{
+  "name": "opencode-project-groups",
+  "version": "0.1.0",
+  "description": "Session grouping, search, batch actions and conversation navigation for OpenCode Desktop",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ImmortalD/opencode-project-groups.git"
+  },
+  "type": "module",
+  "exports": {
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": ["gui"],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "opencode-desktop",
+    "session-groups"
+  ],
+  "scripts": {
+    "check": "tsc --noEmit && tsc -p tests",
+    "test": "node --test \"tests/unit/*.test.ts\" \"tests/integration/*.test.ts\"",
+    "test:unit": "node --test \"tests/unit/*.test.ts\"",
+    "test:integration": "node --test \"tests/integration/*.test.ts\"",
+    "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.ts\"",
+    "test:all": "npm test && npm run test:e2e",
+    "icons": "node scripts/extract-icons.ts",
+    "prepublishOnly": "npm run check && npm test"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.6.7",
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
+  }
+}

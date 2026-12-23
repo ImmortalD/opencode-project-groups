@@ -1,0 +1,10 @@
+id = "project-groups"
+name = "会话分组"
+version = "0.1.0"
+description = "按项目和状态浏览会话、搜索与定位提问"
+contract = "1.26"
+entry = "init.ts"
+capabilities = ["server-write", "process"]
+
+[[stores]]
+name = "preferences"

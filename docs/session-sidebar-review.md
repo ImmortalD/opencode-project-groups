@@ -1,17 +1,25 @@
 # OpenCode Desktop 会话分组使用与维护指南
 
-`project-groups` 在 Desktop 侧栏增加五个会话分组。可以按目录隐藏项目、在分组内搜索和批量管理会话，也可以从聊天区左侧跳转到历史提问。本文以[正式插件](../project-groups/)为准，清单声明 GUI contract `1.26`，本机离屏验证版本为 Desktop 2.6.7。
+`project-groups` 在 Desktop 侧栏增加五个会话分组。可以按目录隐藏项目、在分组内搜索和批量管理会话，也可以从聊天区左侧跳转到历史提问。本文以[正式插件](../gui/)为准，清单声明 GUI contract `1.26`，本机离屏验证版本为 Desktop 2.6.7。
+
+## 界面语言
+
+插件跟随 Desktop 的界面语言。中文环境显示简体中文，其他语言环境显示英文。切换语言后，侧栏、设置页内容、操作菜单、确认提示与相对时间随之更新。Desktop 注册时读取的设置页和对话框标题可能需要重载插件后才会更新。插件清单保留中文名称「会话分组」。项目名、会话标题、提问内容、路径和已保存的配置保持原样。
 
 ## 安装与启用
 
-1. 将包含 `plugin.toml` 的整个 `project-groups` 文件夹复制到 Desktop 的插件目录。本机安装位置为 `C:\Users\admin\.config\opencode\plugins\project-groups`。源码和安装副本各自独立，更新时需同步整个目录。
+npm 发布后，执行 `opencode plugin add opencode-project-groups` 全局安装，再按第 2 步确认权限。已手动安装的用户请先将旧目录移到插件扫描范围之外备份，避免同一 ID 重复加载。
+
+手动安装：
+
+1. 将包含 `plugin.toml` 的整个 `gui` 文件夹（重命名为 `project-groups`）复制到 Desktop 的插件目录。本机安装位置为 `C:\Users\admin\.config\opencode\plugins\project-groups`。源码和安装副本各自独立，更新时需同步整个目录。
 2. 打开 **设置 → 扩展 → 插件**，找到「会话分组」，按需重载。确认插件来源和权限后再启用。`server-write` 用于新建临时对话目录、同步已读、改名、移动、归档和删除等操作；`process` 用于在 Windows 文件资源管理器中打开本机项目目录。
 3. 进入 **设置 → 会话分组**。三个页签分别是「排序与显示」「项目图标」「会话导航」。侧栏顶部固定搜索框，下方五组共用一个滚动区域，底部短横条可上下拖动，松手后保存。
 
 也可在仓库根目录用 PowerShell 临时加载：
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\@opencode-aidesktop\opencode-desktop.exe" --plugin-dir "$PWD\project-groups"
+& "$env:LOCALAPPDATA\Programs\@opencode-aidesktop\opencode-desktop.exe" --plugin-dir "$PWD\gui"
 ```
 
 停用时关闭插件开关；卸载时移除安装目录或去掉启动参数。停用不会自动清除宿主保存的偏好。
@@ -35,6 +43,10 @@
 「排序与显示」顶部依次是「隐藏原始的会话」「不显示的项目」「侧栏分组」和五个分组设置区。侧栏分组和五个分组设置区默认收起，可以同时展开。
 
 **隐藏原始的会话**默认开启。插件铺满顶部快捷入口下方的空间，收起底部原生项目和会话列表。关闭开关可恢复之前保存的分栏高度，未调整过时插件约占可用高度的 75%。也可以直接向上拖动底部短横条，松手后会关闭开关并保存新高度。
+
+开启时，插件会根据侧栏剩余空间判断快捷入口的位置。顶部已有「新建会话、主页、搜索会话、自动化」时，保留原生入口；入口随列表一起收起时，插件在搜索框上方显示这四项，点击后调用 OpenCode 对应命令。无需调整导航或排序偏好。
+
+恢复原生列表时，插件撤下补充的入口，避免重复。在「最近」布局下，快捷入口会随原生列表一起出现在分组下方。切换导航模式后，如果位置没有更新，关闭再开启「隐藏原始的会话」即可重新识别。
 
 此开关只调整侧栏布局，不关闭标签页或改动会话。原生列表中的竖排标签入口会随列表一起收起。Desktop 2.6.7 缺少直接隐藏列表的接口，插件根据窗口高度估算可用空间，适用于顶部有「新建会话、主页、搜索会话、自动化」的布局。其他布局或同时安装多个侧栏插件时可能留有空隙或遮挡。
 
@@ -181,25 +193,35 @@
 
 | 职责 | 源码 |
 | --- | --- |
-| 清单、授权、事件订阅及刷新 | [plugin.toml](../project-groups/plugin.toml)、[init.js](../project-groups/init.js)、[host.js](../project-groups/host.js) |
-| 目录匹配、五组归属、状态、查询和计数 | [groups.js](../project-groups/groups.js)、[status.js](../project-groups/status.js)、[query.js](../project-groups/query.js) |
-| 侧栏、虚拟列表、汇总和分页行 | [sidebar.js](../project-groups/sidebar.js)、[viewport.js](../project-groups/viewport.js)、[display.js](../project-groups/display.js) |
-| 菜单、批量操作与跨项目移动 | [actions.js](../project-groups/actions.js)、[batch.js](../project-groups/batch.js)、[relocate.js](../project-groups/relocate.js) |
-| 默认值、迁移、控件、设置和预览 | [preferences.js](../project-groups/preferences.js)、[controls.js](../project-groups/controls.js)、[settings.js](../project-groups/settings.js) |
-| 项目图标、图案、调色 | [icons.js](../project-groups/icons.js)、[art.js](../project-groups/art.js)、[color.js](../project-groups/color.js) |
-| 会话导航与布局测量 | [navigation.js](../project-groups/navigation.js)、[geometry.js](../project-groups/geometry.js) |
+| 清单、授权、事件订阅及刷新 | [plugin.toml](../gui/plugin.toml)、[init.ts](../gui/init.ts)、[host.ts](../gui/services/host.ts) |
+| 目录匹配、五组归属、状态、查询和计数 | [groups.ts](../gui/core/groups.ts)、[status.ts](../gui/core/status.ts)、[query.ts](../gui/core/query.ts) |
+| 侧栏、虚拟列表、汇总和分页行 | [sidebar.tsx](../gui/sidebar/sidebar.tsx)、[viewport.tsx](../gui/sidebar/viewport.tsx)、[display.tsx](../gui/components/display.tsx) |
+| 菜单、批量操作与跨项目移动 | [actions.ts](../gui/services/actions.ts)、[batch.ts](../gui/core/batch.ts)、[relocate.ts](../gui/services/relocate.ts) |
+| 默认值、迁移、控件、设置和预览 | [preferences.ts](../gui/core/preferences.ts)、[controls.tsx](../gui/components/controls.tsx)、[settings.tsx](../gui/settings/settings.tsx) |
+| 项目图标、图案、调色 | [icons.ts](../gui/components/icons.ts)、[art.ts](../gui/icons/art.ts)、[color.tsx](../gui/components/color.tsx) |
+| 会话导航与布局测量 | [navigation.tsx](../gui/navigation/navigation.tsx)、[geometry.ts](../gui/navigation/geometry.ts) |
+
+界面与宿主接口的类型在 [types.ts](../gui/types/types.ts) 中定义，Desktop 服务采用官方 GUI 声明。按 [GUI 翻译规范](https://opencode.ai/docs/build/plugins/gui#translate)，在 [en.json](../gui/locales/en.json) 和 [zh.json](../gui/locales/zh.json) 中维护相同的扁平键。使用 `{{name}}` 插值，复数分别定义 `key.one` 和 `key.other`，调用 `tr('key', { count })`。[翻译入口](../gui/i18n/index.ts) 从英文目录推导键类型，运行时调用 Desktop 的 `I18n.T()`。新增文案后运行 `npm run check` 和 `node --test tests/integration/locale.test.ts`。
+
+侧栏将[搜索栏](../gui/sidebar/search-bar.tsx)、[会话内容](../gui/sidebar/session-content.tsx)、[批量菜单](../gui/sidebar/batch-menu.tsx)和[拖动](../gui/sidebar/drag.tsx)分开。标题与列表共用[尺寸和文字估算](../gui/constants/metrics.ts)。设置页用[公共表单](../gui/components/forms.tsx)组合[分组](../gui/settings/group-settings.tsx)、[图标](../gui/settings/icon-settings.tsx)和[导航](../gui/settings/navigation-settings.tsx)。导航的[历史消息读取](../gui/navigation/history.ts)与[旧版布局测量](../gui/navigation/sidebar-measure.ts)独立维护。
 
 ## 9. 验证与原型范围
 
-在仓库根目录运行：
+使用 Node.js 24，在仓库根目录运行 `npm ci` 安装开发依赖。Desktop 直接加载 `gui/init.ts`，安装插件无需复制 `node_modules` 或编译产物。
+
+测试使用 Node.js 原生 `node:test`，文件以 `.test.ts` 结尾。`tests/helpers/` 提供模拟宿主、按窗口隔离的加载器和 Desktop 离屏回放工具，`tests/fixtures/` 存放测试数据。根目录的 TypeScript 配置检查插件和宿主契约，`tests/tsconfig.json` 检查 Node.js 测试和开发脚本。
 
 | 命令 | 覆盖范围 |
 | --- | --- |
-| `node --test` | 单元测试和模拟宿主，含目录匹配、分页边界、批量范围及服务器切换 |
-| `node tests/desktop-smoke.js` | Desktop 离屏回放目录录入和移除、数字控件、图标、批量入口、会话导航及面板布局 |
-| `node tests/sidebar-smoke.js` | 离屏回放搜索、清除、拖动、折叠和打开会话 |
-| `node tests/read-only-smoke.js` | 通过本机 CLI 只读核对项目与会话分页，输出聚合数量 |
+| `npm run check` | 严格检查插件、宿主接口、测试和开发脚本 |
+| `npm run test:unit` | 查询、状态、偏好迁移、批量执行及加载器 |
+| `npm run test:integration` | 模拟宿主交互、服务器切换、国际化及包入口 |
+| `npm test` | 单元和集成测试，无需安装 Desktop |
+| `npm run test:e2e` | 串行回放 TSX、侧栏搜索与拖动、设置、批量入口及导航；可用 `OPENCODE_DESKTOP` 指定程序路径 |
+| `npm run test:all` | 单元、集成及 Desktop 离屏测试 |
+| `node scripts/read-only-smoke.ts` | 通过本机 CLI 只读核对项目与会话分页，输出聚合数量 |
+| `node scripts/diagnose-animation.ts` | 离屏采样设置页动画，检查重复节点、文字及矩形重叠 |
 
 模拟宿主与离屏回放不验证已安装插件的真实写入、系统目录选择窗口、跨服务器界面切换或确认期间的外部变更。安装后可用测试目录检查选择、添加、重载、移除，以及五组统计的变化。
 
-[浏览器交互原型](session-sidebar.html)使用示例数据，刷新后重置，复制路径会尝试写入剪贴板。打开[排序与显示](session-sidebar.html#display)，在「不显示的项目」中选择示例目录或手动输入路径，添加后返回侧栏查看效果。选择器不读取本机目录。设置页 10 条预览上限仅在正式插件生效。资源管理器、真实会话写入、标签页、弹窗和时间轴定位以 Desktop 为准。[图标提取脚本](../extract-icons.js)仅在开发时从原型同步图案和色板，插件运行时不依赖 HTML。
+[浏览器交互原型](session-sidebar.html)使用示例数据，刷新后重置，复制路径会尝试写入剪贴板。打开[排序与显示](session-sidebar.html#display)，在「不显示的项目」中选择示例目录或手动输入路径，添加后返回侧栏查看效果。选择器不读取本机目录。设置页 10 条预览上限仅在正式插件生效。资源管理器、真实会话写入、标签页、弹窗和时间轴定位以 Desktop 为准。[图标提取脚本](../scripts/extract-icons.ts)仅在开发时从原型同步图案和色板，插件运行时不依赖 HTML。

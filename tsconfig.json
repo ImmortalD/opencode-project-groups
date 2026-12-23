@@ -1,0 +1,13 @@
+{
+  "extends": "@opencode/plugin/gui-experimental/tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "resolveJsonModule": true,
+    "noUnusedLocals": true,
+    "noEmit": true,
+    "allowJs": false,
+    "checkJs": false,
+    "jsx": "preserve"
+  },
+  "include": ["gui/**/*.ts", "gui/**/*.tsx", "tests/contracts.ts"]
+}
