@@ -10,7 +10,11 @@ const fields = {
     input: 'input',
 } as const satisfies Record<Status, keyof SessionRow>
 export function hasStatus(row: Partial<SessionRow>, status: Status) {
+    if (status === 'running' && row.pausedMs != null) return false
     return !!row[fields[status]]
+}
+export function waiting(status?: SessionStatus) {
+    return status === 'waiting-permission' || status === 'waiting-question'
 }
 function transition(previous: Timing | undefined, event: Timing, now: number) {
     const next = { ...previous, ...event }

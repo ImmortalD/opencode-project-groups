@@ -489,13 +489,16 @@ test('Desktop 设置、批量选择与导航', () => {
         checkRail(run(scene, events, size, 5.4))
     }
     assert.ok(!run('session', [], '1060x650').some((n) => n.key?.startsWith('question-msg')))
-    const typing = run('session', [
-        click(session, (n) => n.key === 'prompt'),
-        { t: 0.7, type: 'type', text: 'line one\nline two' },
-    ])
-    assert.ok(
-        required(typing.find((n) => n.key?.startsWith('question-msg'))).rect[1] < first.y - 60,
-        'typing reserves room',
-    )
+    const positions = (nodes: Element[]) =>
+        nodes.filter((n) => n.key?.startsWith('question-msg')).map((n) => [n.key, ...n.rect.slice(0, 2)])
+    const initialPositions = positions(session)
+    assert.ok(initialPositions.length > 0)
+    for (const text of ['x', 'line one\nline two', 'line\n'.repeat(12)]) {
+        const typing = run('session', [
+            click(session, (n) => n.key === 'prompt'),
+            { t: 0.7, type: 'type', text },
+        ])
+        assert.deepEqual(positions(typing), initialPositions, '输入文字不应导致导航横杆上移')
+    }
     console.log('review, resize, composer OK')
 })

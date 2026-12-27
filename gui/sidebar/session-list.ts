@@ -15,6 +15,7 @@ interface ListOptions {
     now: number
     searching: boolean
     limit?: number
+    cache?: { sorted: Map<Row[], Row[]>; expiry: { at: number } }
 }
 
 // 一个项目对应一个列表，同一服务器的所有项目共用项目组配置，手动顺序则按列表独立保存。
@@ -25,7 +26,12 @@ export function sessionList(host: Host, store: Store, options: ListOptions) {
     const listKey = orderKey(server, key)
     const order = preferences.orders[listKey]
     const status = isStatusGroup(group)
-    const sorted = eligible(rows, config, now, status, searching, order)
+    const cache = options.cache
+    let sorted = cache?.sorted.get(rows)
+    if (!sorted) {
+        sorted = eligible(rows, config, now, status, searching, order, cache?.expiry)
+        cache?.sorted.set(rows, sorted)
+    }
     const items = searching ? sorted : sorted.slice(0, limit || config.maxRows)
     const paged = !searching && sorted.length > config.maxRows
     const height =

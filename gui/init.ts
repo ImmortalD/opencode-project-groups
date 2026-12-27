@@ -13,7 +13,8 @@ export default plugin.defineWindow((ctx) => {
     bindLanguage(ctx, invalidate)
     const host = connect(ctx, invalidate)
     let queued = false
-    function queue() {
+    function queue(event?: { serverId?: string }) {
+        if (event?.serverId && event.serverId !== host.current()) return
         if (queued) return
         queued = true
         // 合并半秒内到达的路由和会话事件，避免连续拉取全部分页。
@@ -30,7 +31,7 @@ export default plugin.defineWindow((ctx) => {
         invalidate()
         queue()
     })
-    host.svc('Servers').Changed.Connect(queue)
+    host.svc('Servers').Changed.Connect(() => queue())
     for (const prefix of [
         'session.created',
         'session.updated',

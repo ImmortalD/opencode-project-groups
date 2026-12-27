@@ -1,5 +1,6 @@
 import { sessionKey, projectKey } from './keys'
 import { tr } from '../i18n/index'
+import { hasStatus } from './status'
 import type { Groups, ProjectRow, Snapshot, Preferences, Row } from '../types/types'
 const labels = {
     get running() {
@@ -55,7 +56,7 @@ function groups({ server: current, projects, sessions }: Snapshot) {
             p.children.push(row)
             result.recent.push(row)
         } else result.chats.push(row)
-        if (row.busy) result.running.push(row)
+        if (hasStatus(row, 'running')) result.running.push(row)
         // 未读分组也收纳待处理和错误会话；汇总里的未读数仍只统计 unread。
         if (row.unread || row.pending || row.error) result.unread.push(row)
     }

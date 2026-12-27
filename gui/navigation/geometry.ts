@@ -49,11 +49,17 @@ function observeLayout(host: Host, redraw: () => void) {
     let cached: Bounds | null = null,
         pending = false
     function invalidate() {
+        const previous = cached
         cached = null
         if (pending) return
         pending = true
         task.delay(0, () => {
             pending = false
+            const next = observer.snapshot()
+            if (previous && next && REGIONS.every((region) => {
+                const a = previous[region], b = next[region]
+                return a?.x === b?.x && a?.y === b?.y && a?.width === b?.width && a?.height === b?.height
+            })) return
             redraw()
         })
     }
@@ -62,7 +68,7 @@ function observeLayout(host: Host, redraw: () => void) {
     } catch {
         return null
     }
-    return {
+    const observer = {
         snapshot() {
             if (cached) return cached
             const bounds: Bounds = {}
@@ -79,6 +85,7 @@ function observeLayout(host: Host, redraw: () => void) {
             return (cached = bounds)
         },
     }
+    return observer
 }
 
 const defaultDistance = LIMITS.distance.default

@@ -487,6 +487,7 @@ test('会话状态在标题前并排显示，项目内使用项目行顺序和�
         beforeInit(s) {
             s.Sessions.List = () => [
                 { id: 'a', serverId: 'local', busy: true, status: 'waiting-permission' },
+                { id: 'child', parentId: 'a', serverId: 'local', busy: true, status: 'waiting-permission' },
                 { id: 'b', serverId: 'local', status: 'error' },
             ]
         },

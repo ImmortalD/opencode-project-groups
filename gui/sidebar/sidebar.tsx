@@ -2,7 +2,8 @@ import { sidebarClock, visibleClockDelay } from './clock'
 import { draftTracker } from './drafts'
 import { GROUP, STATUS } from '../constants/groups'
 import { SCOPE } from '../constants/options'
-import { reorder, ordered } from '../core/ordering'
+import { reorder } from '../core/ordering'
+import { listCache } from './list-cache'
 import { SECTION_INSET, RESIZE_HANDLE } from '../navigation/constants'
 import { sessionKey, projectKey } from '../core/keys'
 import { paginationTracker } from './pagination'
@@ -13,8 +14,7 @@ import { sessionRow } from './session-row'
 import { searchBar } from './search-bar'
 import { TOOLBAR_HEIGHT, BATCH_HEIGHT, HEADER_HEIGHT, ROW_GAP } from '../constants/metrics'
 import type { Host, Store, Group, Row, ProjectRow, WindowMetrics, LayoutObserver, ListRow } from '../types/types'
-import { groups, labels, decorate } from '../core/groups'
-import { search, counts } from '../core/query'
+import { labels } from '../core/groups'
 import { indicator, summaryItems, loadRow, pageHeight } from '../components/display'
 import { groupHeader } from './group-header'
 import { dragController, type Move, type Target } from './drag'
@@ -59,7 +59,10 @@ function registerSidebar(
 
   const q = { scope: SCOPE.ALL, cc: false, word: false, regex: false }
   const scopes = () => [tr('scope.all'), tr('scope.current'), tr('scope.none')]
-  const redraw = () => changed.Fire()
+  // 滚动、搜索和拖动只影响侧栏。旧宿主测量宽度变化时仍需通知导航。
+  const interaction = ctx.CreateSignal()
+  const redraw = () => interaction.Fire()
+  const version = () => [changed.Version(), interaction.Version(), editor.Version(), clock.Version()].join(':')
   const drag = dragController(host, store, redraw, () => !!batch)
   const drawViewport = viewport(
     store,
@@ -70,7 +73,7 @@ function registerSidebar(
       : (width) => {
           if (metrics.sectionWidth === width) return
           metrics.sectionWidth = width
-          redraw()
+          changed.Fire()
         },
   )
   let searchFolded: string[] = [],
@@ -80,6 +83,7 @@ function registerSidebar(
     focus = 0,
     matches: Row[] = []
   const syncPagination = paginationTracker()
+  const presentation = listCache()
 
   const { drafts, tabs, trackDraft } = draftTracker(host, store, (key, index, size) => {
     if (!batch && index >= (expanded[key] || size)) expanded[key] = Math.ceil((index + 1) / size) * size
@@ -138,7 +142,6 @@ function registerSidebar(
       expanded = batch.before
       batch = null
     }
-    const snap = decorate(host.snapshot(), p)
     const now = system.Now()
     function begin(key: string, name: string) {
       batch = { key, name, server: snap.server, selected: [], folded: [], before: expanded, busy: false }
@@ -159,20 +162,18 @@ function registerSidebar(
     }
     syncPagination(p, host.current(), expanded, batch?.before)
     const searching = !batch && (!!editor.Text() || q.scope !== SCOPE.ALL)
-    const filter = searching ? JSON.stringify([editor.Text(), q]) : ''
+    const filter = searching ? JSON.stringify([editor.Text(), q, host.svc('I18n').Locale().tag]) : ''
     const reset = lastSearch !== filter
     if (reset) {
       searchFolded = []
       lastSearch = filter
       focus = 0
     }
-    const result = searching ? search(snap, { ...q, text: editor.Text() }) : null
-    const g = result ? groups({ ...snap, sessions: result.rows }) : groups(snap)
-    if (result || !p.config.projects.showEmptyProjects) g.projects = g.projects.filter((x) => x.children.length)
+    const cache = presentation(host.snapshot(true), p, filter, searching ? { ...q, text: editor.Text() } : null, now)
+    const { snap, result, g, projects } = cache
     const seen = new Set(),
       indices: number[] = []
     matches = []
-    const projects = ordered(g.projects, p.orders[snap.server ?? ''])
     // 拖动命中位置按当前展开状态逐行累计，空列表和分页行也占高度。
     let top = 0
     const sections: Target[] = [],
@@ -204,7 +205,7 @@ function registerSidebar(
       const positions = project ? projectRows : sections
       const cfg = p.config[group]
       // 项目标题统计全部项目会话；空项目没有会话，需要单独传入实际项目数。
-      const totals = counts(rows, key === GROUP.PROJECTS ? projects.length : undefined)
+      const totals = cache.totals(rows, key === GROUP.PROJECTS ? projects.length : undefined)
       const items = summaryItems(cfg, totals, project ? 'projectSummary' : 'headerSummary')
       const height = HEADER_HEIGHT
       positions.push({ id: key, center: top + height / 2 })
@@ -345,6 +346,7 @@ function registerSidebar(
         now,
         searching,
         limit: expanded[key],
+        cache,
       })
       const { config: cfg, sorted, items, height, indent, paged } = model
       const pending =
@@ -467,20 +469,21 @@ function registerSidebar(
       batch ? toolbar(batch) : bar,
       batch ? BATCH_HEIGHT : TOOLBAR_HEIGHT,
       availableHeight,
-      changed.Version() + ':' + editor.Version() + ':' + clock.Version(),
+      version(),
       filter,
       target,
       batch ? { ...batchKeys, onContextMenu: batchMenu } : null,
     )
     // drawViewport 会校正滚动位置和可用高度；使用本次布局结果安排下一次刷新。
-    scheduleClock(visibleClockDelay(nodes, drag.scroll.offset, drag.scroll.height, now))
+    const textDelay = visibleClockDelay(nodes, drag.scroll.offset, drag.scroll.height, now)
+    const delay = Math.min(textDelay ?? Infinity, (cache.expiry.at - now) / 1000)
+    scheduleClock(Number.isFinite(delay) ? delay : null, now)
     return content
   }
   ctx.AddSlot({
     id: 'project-groups-sidebar',
     at: 'sidebar.section',
-    render: (view) =>
-      view.Memo('groups', changed.Version() + ':' + editor.Version() + ':' + clock.Version(), render),
+    render: (view) => view.Memo('groups', version(), render),
   })
 }
 export { registerSidebar }

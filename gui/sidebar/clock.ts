@@ -7,24 +7,25 @@ export function sidebarClock(ctx: WindowContext) {
   const clock = ctx.CreateSignal()
   let clockPending = false,
     clockTimer: TaskHandle | null = null,
-    clockDelay = 0
-  function scheduleClock(delay: number | null) {
+    deadline = 0
+  function scheduleClock(delay: number | null, now: number) {
     if (delay == null) {
       if (!clockPending) return
       clockTimer?.cancel?.()
       clockPending = false
       clockTimer = null
-      clockDelay = 0
+      deadline = 0
       return
     }
-    if (clockPending && clockDelay <= delay) return
+    const next = now + delay * 1000
+    if (clockPending && deadline <= next) return
     clockTimer?.cancel?.()
     clockPending = true
-    clockDelay = delay
+    deadline = next
     clockTimer = task.delay(delay, () => {
       clockPending = false
       clockTimer = null
-      clockDelay = 0
+      deadline = 0
       clock.Fire()
     })
   }

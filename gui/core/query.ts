@@ -34,7 +34,8 @@ const SORT_RULES = {
     [SORT.UPDATED_ASC]: { field: 'updated', direction: 1 },
     [SORT.UPDATED_DESC]: { field: 'updated', direction: -1 },
 } as const
-function eligible(rows: Row[], cfg: Config, now: number, status = false, all = false, order?: string[]) {
+function eligible(rows: Row[], cfg: Config, now: number, status = false, all = false, order?: string[],
+    expiry?: { at: number }) {
     const { field, direction } = SORT_RULES[cfg.sort]
     const index = order?.length ? new Map(order.map((k, i) => [k, i])) : null
     // 搜索和手动重排需要完整列表；普通列表先筛选，避免给已过期的会话排序。
@@ -43,8 +44,13 @@ function eligible(rows: Row[], cfg: Config, now: number, status = false, all = f
             ? rows
             : rows.filter((row) => {
                   if (cfg.keep && (row.pin || row.busy || row.unread)) return true
-                  if (cfg.createdDays && now - (row.created ?? NaN) > cfg.createdDays * DAY_MS) return false
-                  if (cfg.updatedDays && now - (row.updated ?? NaN) > cfg.updatedDays * DAY_MS) return false
+                  // 阈值当天仍保留，从下一毫秒起过期。分页外的候选行也参与计算。
+                  const end = Math.min(
+                      cfg.createdDays && Number.isFinite(row.created) ? row.created! + cfg.createdDays * DAY_MS : Infinity,
+                      cfg.updatedDays && Number.isFinite(row.updated) ? row.updated! + cfg.updatedDays * DAY_MS : Infinity,
+                  )
+                  if (now > end) return false
+                  if (expiry) expiry.at = Math.min(expiry.at, Math.floor(end) + 1)
                   return true
               })
     // 同一行会参与多次比较。只计算一次排序字段，不修改其他分组共享的会话对象。

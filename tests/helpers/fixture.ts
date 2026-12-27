@@ -230,6 +230,7 @@ function fixture(options: Options = {}) {
     const clearBounds = (region: string) => setBounds(region, null)
     return {
         render,
+        load,
         opened,
         writes,
         services,

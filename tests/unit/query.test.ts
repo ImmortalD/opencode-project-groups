@@ -4,6 +4,30 @@ import { load } from '../helpers/loader.ts'
 const { search, visible, stamp, elapsed, line, counts } = load('./core/query')
 const { normalize } = load('./core/preferences')
 const { transition } = load('./core/status')
+test('日期到期采用最早有效阈值，跳过已过期、保留、搜索及状态组', () => {
+    const { eligible, DAY_MS } = load('./core/query')
+    const cfg = normalize({ config: { recent: { keep: true, updatedDays: 1, createdDays: 2 } } }).config.recent
+    const rows = [
+        { updated: 0 },
+        { updated: 2, pin: true },
+        { updated: 3, busy: true },
+        { updated: 4, unread: true },
+        { updated: DAY_MS + 10, created: 6 },
+        { updated: DAY_MS + 7 },
+        {},
+    ]
+    const deadline = (now: number, status = false, search = false) => {
+        const expiry = { at: Infinity }
+        eligible(rows, cfg, now, status, search, undefined, expiry)
+        return expiry.at
+    }
+    const now = 2 * DAY_MS + 6
+    assert.equal(deadline(now), now + 1)
+    assert.equal(deadline(now + 1), now + 2)
+    assert.equal(deadline(now + 2), Infinity)
+    assert.equal(deadline(now, true), Infinity)
+    assert.equal(deadline(now, false, true), Infinity)
+})
 test('旧的部分手动顺序排在未记录的会话之前', () => {
     const c = normalize({ config: { recent: { sort: 0, maxRows: 1 } } }).config.recent
     const rows = [

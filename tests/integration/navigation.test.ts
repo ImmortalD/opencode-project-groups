@@ -32,6 +32,42 @@ function overlayFixture(extra: import('../helpers/fixture.ts').Options = {}) {
     })
 }
 
+test('侧栏滚动、相同布局和导航高亮不重读时间轴，时间轴更新后重新合并', async () => {
+    let reads = 0
+    const a = overlayFixture({
+        cacheMemo: true,
+        // tick 会同时推进所有定时器；关闭时间行以单独验证布局信号。
+        seed: { config: { projects: { line: false }, recent: { line: false } } },
+        beforeInit(s) {
+            s.Timeline.Turns = () => {
+                reads++
+                return [{ role: 'user', messageId: 'q1', text: 'hi' }]
+            }
+        },
+    })
+    await a.ready
+    const rail = () => required(a.render('window.overlay', { width: 1200, height: 800 })
+        .find((n) => n.key === 'question-rail'))
+    rail()
+    await a.tick()
+    const before = rail()
+    const count = reads
+    const list = () => required(a.render().find((n) => n.key === 'sidebar-scroll'))
+    list().onScroll({ maxY: 300, y: 30 })
+    const scrolled = list()
+    assert.equal(rail(), before)
+    a.setBounds('sidebar', sample.sidebar)
+    await a.tick()
+    assert.equal(list(), scrolled)
+    a.services.Timeline.ActiveMessageChanged.Fire()
+    rail()
+    assert.equal(reads, count)
+    a.services.Timeline.Changed.Fire()
+    await a.tick()
+    rail()
+    assert.equal(reads, count + 1)
+})
+
 test('横杆在非会话路由早退前仍订阅重绘信号', async () => {
     let reads = 0
     const app = fixture({
@@ -575,6 +611,36 @@ test('分页和旧悬停回调校验完整服务器身份', async () => {
     assert.equal(jump, null)
     oldBar.onHover({ entered: true })
     assert.ok(Math.abs(required(rail().find((n) => n.key === 'question-q12')).w - 23.8) < 0.01)
+})
+test('旧宿主长会话添加附件、输入和清空时保持横杆位置与数量', async () => {
+    let empty = true
+    const app = overlayFixture({
+        beforeInit(s) {
+            delete s.Layout.Bounds
+            s.Composer = { IsEmpty: () => empty, Text: () => '' }
+            s.Timeline.Turns = () => Array.from({ length: 70 }, (_, i) => ({
+                role: 'user', messageId: `q${i}`, text: 'hi',
+            }))
+        },
+    })
+    await app.ready
+    await app.tick()
+    function read() {
+        const nodes = app.render('window.overlay', { width: 1440, height: 900 })
+        return {
+            pin: required(nodes.find((n) => n.key === 'question-rail')).pin,
+            bars: nodes.filter((n) => n.key?.startsWith('question-q')).map((n) => [n.key, n.h]),
+        }
+    }
+    const before = read()
+    assert.equal(before.bars.length, 70)
+    empty = false
+    assert.deepEqual(read(), before)
+    app.services.Composer.Text = () => 'line one\nline two'
+    assert.deepEqual(read(), before)
+    app.services.Composer.Text = () => ''
+    empty = true
+    assert.deepEqual(read(), before)
 })
 test('标题与输入框之间没有空间时隐藏横杆', async () => {
     const app = fixture()

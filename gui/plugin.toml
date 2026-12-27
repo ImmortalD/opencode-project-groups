@@ -11,3 +11,6 @@ name = "preferences"
 
 [[stores]]
 name = "input"
+
+[[stores]]
+name = "timers"

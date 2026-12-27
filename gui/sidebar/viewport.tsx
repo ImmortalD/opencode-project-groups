@@ -60,11 +60,16 @@ function viewport(store: Store, redraw: () => void, scroll: ScrollState, onWidth
         <box w={38} h={3} radius={2} fill="border-strong" />
       </row>
     )
-    const ends: number[] = []
     let size = 0
-    for (const row of rows) {
-      size += row.height
-      ends.push(size)
+    for (const row of rows) size += row.height
+    // 普通滚动和计时更新不需要累计高度数组，仅拖动定位时查找目标行。
+    function rowAt(position: number) {
+      let end = 0
+      for (let i = 0; i < rows.length; i++) {
+        end += rows[i].height
+        if (end > position) return i
+      }
+      return rows.length - 1
     }
     const id = JSON.stringify([filter, rows.length, size, height])
     if (signature !== id) {
@@ -79,8 +84,7 @@ function viewport(store: Store, redraw: () => void, scroll: ScrollState, onWidth
     scroll.step = (direction) => {
       if (direction < 0 ? offset <= 0 : offset >= range) return false
       const edge = direction < 0 ? offset - 32 : offset + height + 32
-      const index = ends.findIndex((end) => end > edge)
-      request = index < 0 ? rows.length - 1 : index
+      request = rowAt(edge)
       redraw()
       return true
     }
@@ -108,8 +112,7 @@ function viewport(store: Store, redraw: () => void, scroll: ScrollState, onWidth
             const fraction = clamp((drag.top + e.dy) / travel, 0, 1)
             offset = e.cancelled ? drag.offset : fraction * range
             const target = offset + (offset > drag.offset ? height - 1 : 0)
-            const index = ends.findIndex((end) => end > target)
-            request = index < 0 ? rows.length - 1 : index
+            request = rowAt(target)
             if (e.phase === 'up') drag = null
             redraw()
           }}

@@ -30,6 +30,69 @@ function statusHost(data: object[], known: object[] = [], now = () => 100) {
             .sessions.map((x: { id: string; pending: boolean; error: boolean }) => [x.id, x.pending, x.error])
     return { host, emit, flags, calls, changes: () => changes }
 }
+test('展示快照复用时仍识别原地改名、同数量替换及提前到达的运行状态', async () => {
+    const session = { id: 'a', serverId: 'local', title: 'one', busy: false }
+    const { host } = statusHost([{ id: 'a' }], [session])
+    await host.refresh()
+    const first = host.snapshot(true)
+    assert.equal(host.snapshot(true), first)
+    assert.notEqual(host.snapshot(), first)
+    session.title = 'two'
+    assert.equal(host.snapshot(true).sessions[0].title, 'two')
+    session.busy = true
+    assert.equal(host.snapshot(true).sessions[0].started, 100)
+    assert.equal(host.observe(session), true)
+    session.id = 'b'
+    assert.equal(host.snapshot(true).sessions.length, 2)
+})
+test('已展示的重复通知不触发刷新；状态更新与先于列表的改名通知不能丢失', async () => {
+    const s = { id: 'a', serverId: 'local', busy: false, title: 'A', status: 'idle' }
+    const { host, changes } = statusHost([{ id: 'a' }], [s])
+    await host.refresh()
+    const first = host.snapshot(true)
+    const n = changes()
+    for (let i = 0; i < 100; i++) host.observe({ ...s, version: i })
+    assert.equal(changes(), n)
+    assert.equal(host.snapshot(true), first)
+    host.observe({ ...s, title: 'B' })
+    host.snapshot(true)
+    s.title = 'B'
+    host.observe(s)
+    assert.equal(host.snapshot(true).sessions[0].title, 'B')
+    s.status = 'error'
+    host.observe(s)
+    assert.equal(host.snapshot(true).sessions[0].error, true)
+    assert.equal(changes(), n + 3)
+})
+test('相同接口响应不重绘，时间、未读、项目归属、替换和宿主更新仍生效', async () => {
+    const row = { id: 'a', title: 'A', projectID: 'p', time: { updated: 10, idle: 5, viewed: 0 } }
+    const local = { id: 'b', serverId: 'local', title: 'B', busy: true }
+    const { host, changes, calls } = statusHost([row], [local])
+    await host.refresh()
+    let last = host.snapshot(true)
+    const baseline = changes()
+    await host.refresh()
+    assert.equal(calls.length, 4)
+    assert.equal(changes(), baseline)
+    assert.equal(host.snapshot(true), last)
+    for (const change of [
+        () => row.time.updated++,
+        () => row.time.viewed = 5,
+        () => row.title = 'renamed',
+        () => row.projectID = 'other',
+        () => row.id = 'c',
+        () => local.title = 'local update',
+    ]) {
+        const n = changes()
+        change()
+        await host.refresh()
+        assert.equal(changes(), n + 1)
+        const next = host.snapshot(true)
+        assert.notEqual(next, last)
+        assert.deepEqual(next, host.snapshot())
+        last = next
+    }
+})
 test('再次对话从零计时，列表先于变更通知更新也不计入空闲时间', async () => {
     let now = 90000
     const session = { id: 'a', serverId: 'local', busy: false }
@@ -84,6 +147,68 @@ test('会话列表只统计已失败的运行，忙碌、被打断及旧数据�
         ['d', false, false],
     ])
     assert.deepEqual(h.calls, ['/api/project', '/api/session?archived=false&limit=100'])
+})
+test('主会话等待授权后切换问题仍冻结，恢复和结束耗时均扣除等待', async () => {
+    let now = 35000
+    const s = { id: 'a', serverId: 'local', busy: true, status: 'busy' }
+    const { host } = statusHost([{ id: 'a', time: { busy: 10000 } }], [s], () => now)
+    await host.refresh()
+    const row = () => host.snapshot(true).sessions[0]
+    const { counts, nextClockDelay } = load('./core/query')
+    assert.equal(now - row().started, 25000)
+    s.status = 'waiting-permission'
+    host.observe(s)
+    assert.equal(row().pausedMs, 25000)
+    assert.equal(counts([row()]).running, 0)
+    assert.equal(counts([row()]).pending, 1)
+    assert.equal(nextClockDelay([row()], [{ duration: true, line: false }], now), null)
+    now += 60000
+    s.status = 'waiting-question'
+    host.observe(s)
+    assert.equal(row().pausedMs, 25000)
+    now += 60000
+    s.status = 'busy'
+    host.observe(s)
+    assert.equal(row().pausedMs, undefined)
+    now += 5000
+    assert.equal(now - row().started, 30000)
+    s.busy = false
+    s.status = 'idle'
+    host.observe(s)
+    assert.equal(row().duration, 30000)
+    now += 10000
+    s.busy = true
+    s.status = 'busy'
+    host.observe(s)
+    assert.equal(row().started, now)
+})
+test('多层子代理等待时主计时增长；父子同时请求授权时只扣除父级等待', async () => {
+    let now = 2000
+    const s = { id: 'a', serverId: 'local', busy: true, status: 'busy' }
+    const { host, emit } = statusHost([
+        { id: 'a', time: { busy: 1000 } },
+        { id: 'sub', parentID: 'a' },
+        { id: 'child', parentID: 'sub' },
+    ], [s], () => now)
+    await host.refresh()
+    const row = () => host.snapshot(true).sessions.find((r: { id: string }) => r.id === 'a')
+    emit('permission.asked', { sessionID: 'child', id: 'p' })
+    assert.equal(row().pending, true)
+    assert.equal(row().pausedMs, undefined)
+    assert.equal(groups(host.snapshot(true)).running.length, 1)
+    now += 5000
+    s.status = 'waiting-permission'
+    host.observe(s)
+    assert.equal(now - row().started, 6000)
+    assert.equal(row().pausedMs, undefined)
+    emit('permission.asked', { sessionID: 'a', id: 'q' })
+    assert.equal(row().pausedMs, 6000)
+    now += 20000
+    emit('permission.replied', { sessionID: 'a', requestID: 'q' })
+    assert.equal(row().pending, true)
+    assert.equal(row().pausedMs, undefined)
+    now += 3000
+    assert.equal(now - row().started, 9000)
 })
 test('GUI 实时状态覆盖旧结果，回答、恢复及重试时立即清除标记', async () => {
     const s: { id: string; serverId: string; busy: boolean; status?: string } = {
@@ -224,6 +349,7 @@ test('晚到的项目不能污染新服务器，会话和草稿使用明确的�
     const services = {
         Servers: { Current: () => server },
         Sessions: { List: () => [], Routed: () => null },
+        System: { Now: () => 100 },
         Tabs: {
             Open: (x: object) => {
                 opened = x

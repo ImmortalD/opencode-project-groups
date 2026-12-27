@@ -50,7 +50,7 @@ function relativeTime(cfg: Config, diff: number) {
 }
 function nextClockDelay(sessions: SessionRow[], configs: Config[], now: number, showDuration = true): number | null {
     if (!sessions.length) return null
-    if (showDuration && sessions.some((x) => x.busy) && configs.some((c) => c.duration)) return 1
+    if (showDuration && sessions.some((x) => x.busy && x.pausedMs == null) && configs.some((c) => c.duration)) return 1
     let best: number | null = null
     function consider(ms: number | undefined, cfg: Config) {
         if (ms == null || !Number.isFinite(ms)) return
@@ -64,6 +64,10 @@ function nextClockDelay(sessions: SessionRow[], configs: Config[], now: number, 
             }
         }
         if (wait == null) wait = Math.max(0.05, (1000 - diff) / 1000 + 0.02)
+        if (cfg.format === FORMAT.SMART) {
+            const end = ms + (cfg.relativeDays || LIMITS.relativeDays.default) * DAY_MS
+            wait = Math.min(wait, (end - now) / 1000 + 0.05)
+        }
         if (best == null || wait < best) best = wait
     }
     for (const cfg of configs) {

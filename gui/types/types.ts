@@ -29,6 +29,8 @@ export interface SessionRow extends Timing {
     idle?: number
     archived?: boolean
     pending?: boolean
+    /** 仅主会话自身等待时存在；子代理的待处理提示不冻结主会话。 */
+    pausedMs?: number
     error?: boolean
     input?: boolean
     hidden?: boolean

@@ -4,8 +4,27 @@ import { tr } from '../i18n/index'
 import type { Host, Store, LayoutObserver, WindowMetrics } from '../types/types'
 import { fallbackPosition } from './fallback'
 import { railBounds } from './geometry'
-import { RAIL_SCALES, RAIL_WIDTH } from './constants'
+import { LEGACY_RAIL_INSETS, RAIL_SCALES, RAIL_WIDTH } from './constants'
 import { PREVIEW } from '../constants/options'
+
+function mergeQuestions(base: Question[] | undefined, live: Question[]) {
+  if (!base?.length) return live
+  const rows = base.map((r) => ({ ...r }))
+  const index = new Map(rows.map((r) => [r.id, r]))
+  for (const r of live) {
+    const cur = index.get(r.id)
+    if (cur) {
+      if (r.ids.length) cur.ids = r.ids.slice()
+      if (r.question) cur.question = r.question
+      if (r.timestamp) cur.timestamp = r.timestamp
+      if (r.answer) cur.answer = r.answer
+    } else {
+      rows.push({ ...r })
+      index.set(r.id, rows[rows.length - 1])
+    }
+  }
+  return rows
+}
 
 function registerNavigation(
   ctx: WindowContext,
@@ -25,21 +44,27 @@ function registerNavigation(
     refreshRoute = true,
     timelinePending = false
   const redraw = () => version.Fire()
-  const { histories, loading, loadHistory } = questionHistory(server, redraw)
+  // 高亮、悬停和布局变化不改变提问内容。仅保留当前会话合并后的结果。
+  let merged: { key: string; rows: Question[] } | undefined
+  function refreshQuestions() {
+    merged = undefined
+    redraw()
+  }
+  const { histories, loading, loadHistory } = questionHistory(server, refreshQuestions)
   const fallback = measure ? null : fallbackPosition(layout, metrics, redraw, changed)
   timeline.Changed.Connect(() => {
     if (timelinePending) return
     timelinePending = true
     task.delay(0.15, () => {
       timelinePending = false
-      redraw()
+      refreshQuestions()
     })
   })
   timeline.ActiveMessageChanged.Connect(redraw)
   sessions.RoutedChanged.Connect(() => {
     hover = null
     refreshRoute = true
-    redraw()
+    refreshQuestions()
   })
   host.svc('Store').Value('preferences', {}).Changed.Connect(redraw)
 
@@ -80,14 +105,8 @@ function registerNavigation(
         preferredWidth,
       )
       if (left == null) return null
-      // 旧宿主没有输入框矩形，编辑时为多行输入和工具栏预留额外高度。
-      const editing = host.svc('Composer')?.IsEmpty?.() === false
-      bounds = {
-        left,
-        width: preferredWidth,
-        top: 94,
-        bottom: editing ? Math.max(350, Math.ceil(height * 0.52)) : 150,
-      }
+      // 输入文字或添加附件不代表输入区占用半屏，避免长会话突然切换为分页。
+      bounds = { left, width: preferredWidth, ...LEGACY_RAIL_INSETS }
     }
     if (!bounds) return null
     const { left, top, bottom } = bounds
@@ -121,24 +140,9 @@ function registerNavigation(
         refreshRoute = false
         loadHistory(s, !!base)
       } else if (base === undefined) loadHistory(s, false)
-      const live = questions(timeline.Turns(s.id))
-      let rows: Question[]
-      if (base && base.length) {
-        rows = base.map((r) => ({ ...r }))
-        const index = new Map(rows.map((r) => [r.id, r]))
-        for (const r of live) {
-          const cur = index.get(r.id)
-          if (cur) {
-            if (r.ids.length) cur.ids = r.ids.slice()
-            if (r.question) cur.question = r.question
-            if (r.timestamp) cur.timestamp = r.timestamp
-            if (r.answer) cur.answer = r.answer
-          } else {
-            rows.push({ ...r })
-            index.set(r.id, rows[rows.length - 1])
-          }
-        }
-      } else rows = live
+      if (merged?.key !== hkey)
+        merged = { key: hkey, rows: mergeQuestions(base, questions(timeline.Turns(s.id))) }
+      const rows = merged.rows
       if (!rows.length) return null
       const index = rows.findIndex((r) => r.ids.includes(active ?? ''))
       const current = index < 0 ? rows.length - 1 : index
