@@ -1,4 +1,17 @@
-import type { Timing } from '../types/types'
+import type { SessionRow, Timing } from '../types/types'
+import type { Status } from '../constants/groups'
+
+// Desktop 称运行中为 busy，配置和统计称为 running。统一在这里转换。
+const fields = {
+    running: 'busy',
+    unread: 'unread',
+    pending: 'pending',
+    error: 'error',
+    input: 'input',
+} as const satisfies Record<Status, keyof SessionRow>
+export function hasStatus(row: Partial<SessionRow>, status: Status) {
+    return !!row[fields[status]]
+}
 function transition(previous: Timing | undefined, event: Timing, now: number) {
     const next = { ...previous, ...event }
     if (event.busy) {

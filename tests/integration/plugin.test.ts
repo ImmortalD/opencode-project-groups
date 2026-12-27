@@ -11,15 +11,42 @@ test('侧栏汇总使用宿主逻辑矩形并响应BoundsChanged', async () => {
         },
     })
     await a.ready
+    const ripple = 'project-groups:running-ripple'
+    assert.ok(a.render().some((n) => n.name === ripple))
+    required(a.render('groups').find((n) => n.key === 'section-0')).onPress()
+    const animation = () => required(a.render('groups').find((n) => n.key === 'animate-running'))
+    assert.equal(animation().checked, true)
     const nodes = a.render()
-    const rings = nodes.filter((n) => n.spin && n.size === 11)
-    assert.ok(rings.length >= 2)
-    for (const ring of rings) assert.equal(ring.color, '#06b6d4')
+    const icons = nodes.filter((n) => n.name === ripple)
+    assert.ok(icons.length >= 2)
+    for (const icon of icons) {
+        assert.equal(icon.size, 13)
+        assert.equal(icon.spin, undefined)
+        assert.equal(icon.color, '#34c759')
+        assert.equal(icon.loop, undefined)
+    }
     assert.ok(nodes.some((n) => n.key === 'inline-summary'))
+    animation().onChange({ checked: false })
+    assert.ok(!a.render().some((n) => n.name === ripple || n.spin || n.loop))
+    assert.equal(a.render().filter((n) => n.name === 'project-groups:running-static').length, icons.length)
+    animation().onChange({ checked: true })
+    assert.equal(a.render().filter((n) => n.name === ripple).length, icons.length)
     a.setBounds('sidebar', { x: 0, y: 0, width: 100, height: 800 })
     assert.ok(!a.render().some((n) => n.key === 'inline-summary'))
     a.setBounds('sidebar', { x: 0, y: 0, width: 260, height: 800 })
     assert.ok(a.render().some((n) => n.key === 'inline-summary'))
+})
+test('R15 固定中心圆点，外圈扩散淡出，静态版不含动画', () => {
+    const read = (name: string) => fs.readFileSync(new URL(`../../gui/icons/running-${name}.svg`, import.meta.url), 'utf8')
+    const ripple = read('ripple')
+    const still = read('static')
+    for (const svg of [ripple, still]) {
+        assert.match(svg, /<circle cx="12" cy="12" r="5"\/>/)
+        assert.match(svg, /stroke="currentColor"/)
+    }
+    assert.match(ripple, /attributeName="r" values="4.5;[^"]+;10" dur="1.6s"/)
+    assert.match(ripple, /attributeName="opacity" values="[^"]+;0" dur="1.6s"/)
+    assert.doesNotMatch(still, /<animate/)
 })
 test('缺少侧栏或布局边界时使用默认高度保持侧栏可用，设置仍可用', async () => {
     const missing = fixture({

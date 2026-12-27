@@ -2,10 +2,12 @@ import { ROW_GAP } from '../constants/metrics'
 import { tr } from '../i18n/index'
 import type { Store, ListRow, ScrollState } from '../types/types'
 import ui from '@opencode/ui'
+// 容器宽度要超过侧栏上限，确保 maxX 始终能反映可视宽度。
+const PROBE_WIDTH = 1024
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(x, hi))
 
 // 宿主管理滚轮和虚拟行；滑块拖动通过 scrollToIndex 定位到同一列表。
-function viewport(store: Store, redraw: () => void, scroll: ScrollState) {
+function viewport(store: Store, redraw: () => void, scroll: ScrollState, onWidth?: (width: number) => void) {
   let resizing: { start: number; height: number } | null = null,
     drag: { top: number; offset: number } | null = null
   let offset = 0,
@@ -152,6 +154,21 @@ function viewport(store: Store, redraw: () => void, scroll: ScrollState) {
     return container(
       { w: 'full', h: total, shrink: false, ...(handlers ? { direction: 'col', ...handlers } : {}) },
       [
+        // 初次布局和宽度变化时，Desktop 会报告最大横向滚动距离。
+        // 固定的零高度行不占布局空间，内容宽度减去 maxX 即为当前可视宽度。
+        onWidth ? (
+          <row
+            key="sidebar-width"
+            pin={{ left: 0, right: 0, top: 0 }}
+            h={0}
+            scrollX={true}
+            onScroll={({ maxX }) => {
+              if (maxX != null && maxX > 0 && maxX < PROBE_WIDTH) onWidth(PROBE_WIDTH - maxX)
+            }}
+          >
+            <box w={PROBE_WIDTH} h={1} />
+          </row>
+        ) : null,
         toolbar,
         <frame key="sidebar-content" h={height} w="full" pr={range > 0 ? 10 : 0}>
           {list}

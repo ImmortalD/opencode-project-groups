@@ -1,30 +1,24 @@
 import { tr } from '../i18n/index'
 import type { Host } from '../types/types'
 import ui from '@opencode/ui'
-import { valid } from './icons'
+import { valid, clamp, encode, decode, rgb } from '../core/color'
 import { button, weak } from './controls'
-const clamp = (x: number) => Math.max(0, Math.min(1, x))
-const encode = (rgb: number[]) => '#' + rgb.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')
-const decode = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
-function rgb(h: number, s: number, v: number) {
-  return [5, 3, 1].map((n) => {
-    const k = (n + 6 * h) % 6
-    return 255 * v * (1 - s * clamp(Math.min(k, 4 - k)))
-  })
-}
-function picker(ctx: WindowContext, host: Host, changed: ScriptSignal) {
+function picker(ctx: WindowContext, host: Host, changed: ScriptSignal, usedColors: () => string[]) {
   const hex = ctx.CreateEditor(),
     channels = ['r', 'g', 'b'].map(() => ctx.CreateEditor())
   const values = () => channels.map((e) => e.Text())
   const validChannel = (x: string) => /^\d{1,3}$/.test(x) && +x <= 255
-  const ready = () => valid(hex.Text()) && values().every(validChannel)
+  const value = () => '#' + hex.Text()
+  const ready = () => valid(value()) && values().every(validChannel)
   let h = 0,
     s = 0,
     v = 0,
     syncing = false,
+    samples: string[] = [],
     save: ((color: string) => void) | null
   function sync(color: string | null, source?: 'drag' | 'rgb' | 'hex') {
     if (syncing) return
+    if (!source) samples = []
     syncing = true
     try {
       if (valid(color)) {
@@ -37,47 +31,57 @@ function picker(ctx: WindowContext, host: Host, changed: ScriptSignal) {
           v = max / 255
         }
         if (source !== 'rgb') channels.forEach((e, i) => e.SetText(String([r, g, b][i])))
-        if (source !== 'hex') hex.SetText(color)
+        if (source !== 'hex') hex.SetText(color.slice(1))
       }
     } finally {
       syncing = false
     }
     changed.Fire()
   }
-  hex.Changed.Connect(() => sync(hex.Text(), 'hex'))
+  hex.Changed.Connect(() => {
+    if (syncing) return
+    const text = hex.Text().trim().replace(/^#/, '')
+    if (text !== hex.Text()) hex.SetText(text)
+    sync(value(), 'hex')
+  })
   for (const e of channels)
     e.Changed.Connect(() => {
       if (!syncing) sync(values().every(validChannel) ? encode(values().map(Number)) : null, 'rgb')
     })
   function gradient(
+    width: number,
     height: number,
     colors: string[],
     vertical = false,
   ): NonNullable<UiCanvasProps['shapes']>[number] {
     return {
       kind: 'rect',
-      rect: [0, 0, 288, height],
+      rect: [0, 0, width, height],
       gradient: {
         kind: 'linear',
         from: [0, 0],
-        to: vertical ? [0, height] : [288, 0],
+        to: vertical ? [0, height] : [width, 0],
         stops: colors.map((color, i) => ({ offset: i / (colors.length - 1), color: ui.hex(color) })),
       },
     }
   }
-  function strip(hue: boolean) {
-    const height = hue ? 16 : 144
+  function strip(hue: boolean, panelWidth: number) {
+    const width = hue ? panelWidth - 84 : panelWidth
+    const height = hue ? 16 : 168
     const shapes = hue
-      ? [gradient(height, ['#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff', '#ff0000'])]
-      : [gradient(height, ['#ffffff', encode(rgb(h, 1, 1))]), gradient(height, ['#00000000', '#000000ff'], true)]
+      ? [gradient(width, height, ['#ff0000', '#ff00ff', '#0000ff', '#00ffff', '#00ff00', '#ffff00', '#ff0000'])]
+      : [
+          gradient(width, height, ['#ffffff', encode(rgb(h, 1, 1))]),
+          gradient(width, height, ['#00000000', '#000000ff'], true),
+        ]
     return (
       <row
         key={hue ? 'picker-hue' : 'picker-sv'}
-        w={288}
+        w={width}
         h={height}
         onDrag={(e) => {
           if (e.cancelled || e.fx == null || (!hue && e.fy == null)) return
-          if (hue) h = clamp(e.fx)
+          if (hue) h = 1 - clamp(e.fx)
           else {
             s = clamp(e.fx)
             v = 1 - clamp(e.fy ?? 0)
@@ -85,7 +89,7 @@ function picker(ctx: WindowContext, host: Host, changed: ScriptSignal) {
           sync(encode(rgb(h, s, v)), 'drag')
         }}
       >
-        <canvas w={288} h={height} viewBox={[288, height]} shapes={shapes} />
+        <canvas w={width} h={height} viewBox={[width, height]} shapes={shapes} />
         <box
           w={14}
           h={14}
@@ -93,34 +97,103 @@ function picker(ctx: WindowContext, host: Host, changed: ScriptSignal) {
           border={ui.hex('#ffffff')}
           borderWidth={2}
           fill={ui.hex(encode(rgb(h, hue ? 1 : s, hue ? 1 : v)))}
-          pin={{ left: Math.round(274 * (hue ? h : s)), top: hue ? 1 : Math.round(130 * (1 - v)) }}
+          pin={{
+            left: Math.round((width - 14) * (hue ? 1 - h : s)),
+            top: hue ? 1 : Math.round((height - 14) * (1 - v)),
+          }}
         />
       </row>
     )
   }
-  function panel() {
+  function panel(width = 288) {
+    const channelWidth = Math.round((width - 24) * 0.22)
     const field = (key: string, editor: Editor, w: number, invalid: boolean) => (
-      <col gap={3}>
+      <col gap={5} align="center">
+        <field key={'picker-' + key} label={key.toUpperCase()} editor={editor} w={w} invalid={invalid} />
         {weak(key.toUpperCase())}
-        <field key={'picker-' + key} editor={editor} size="small" w={w} invalid={invalid} />
       </col>
     )
     return (
-      <col w={288} gap={12}>
-        {strip(false)}
-        {strip(true)}
-        <row gap={6} align="end">
-          {field('hex', hex, 94, !valid(hex.Text()))}
-          {channels.map((e, i) => field('rgb'[i], e, 44, !validChannel(e.Text())))}
+      <col w={width} gap={10}>
+        {strip(false, width)}
+        <row gap={10} align="center">
+          <box
+            key="picker-dropper"
+            role="button"
+            focusable={true}
+            label={tr('color.sample')}
+            help={tr('color.sample')}
+            w={32}
+            h={32}
+            center={true}
+            radius={6}
+            hover="surface-hover"
+            onPress={() => {
+              samples = samples.length
+                ? []
+                : [
+                    ...new Set(
+                      usedColors()
+                        .filter(valid)
+                        .map((c) => c.toLowerCase()),
+                    ),
+                  ]
+              changed.Fire()
+            }}
+          >
+            <canvas
+              w={19}
+              h={19}
+              viewBox={[24, 24]}
+              shapes={[
+                {
+                  kind: 'path',
+                  d: 'M14 6l3-3a2.83 2.83 0 0 1 4 4l-3 3 M12 5l7 7 M14 7L4 17l-1 4 4-1 10-10',
+                  stroke: 'text-strong',
+                  strokeWidth: 1.5,
+                  cap: 'round',
+                  join: 'round',
+                },
+              ]}
+            />
+          </box>
           <box
             key="picker-preview"
-            w={34}
-            h={30}
-            radius={7}
+            w={32}
+            h={32}
+            radius={16}
             fill={ui.hex(encode(rgb(h, s, v)))}
             border="border-weak"
             borderWidth={1}
           />
+          {strip(true, width)}
+        </row>
+        {samples.length ? (
+          <col gap={6} w={width}>
+            {weak(tr('color.sample'))}
+            <row w={width} wrap={true} gap={6}>
+              {samples.map((color) => (
+                <box
+                  key={'sample-' + color}
+                  w={23}
+                  h={23}
+                  radius={6}
+                  border="border-weak"
+                  borderWidth={1}
+                  role="button"
+                  focusable={true}
+                  label={color}
+                  help={color}
+                  fill={ui.hex(color)}
+                  onPress={() => sync(color)}
+                />
+              ))}
+            </row>
+          </col>
+        ) : null}
+        <row gap={8}>
+          {field('hex', hex, width - 24 - 3 * channelWidth, !valid(value()))}
+          {channels.map((e, i) => field('rgb'[i], e, channelWidth, !validChannel(e.Text())))}
         </row>
         {ready() ? null : weak(tr('color.hint'))}
       </col>
@@ -137,29 +210,29 @@ function picker(ctx: WindowContext, host: Host, changed: ScriptSignal) {
     onDismiss: () => {
       save = null
     },
-    render: (view) =>
-      view.Memo('picker', changed.Version(), () => (
-        <col pad={20} gap={16} align="center">
-          {panel()}
-          <row gap={8}>
-            {button(tr('action.cancel'), close)}
-            {button(
-              tr('action.ok'),
-              () => {
-                if (!ready() || !save) return
-                const apply = save,
-                  value = hex.Text()
-                close()
-                apply(value)
-              },
-              { key: 'picker-save', disabled: !ready(), variant: 'primary' },
-            )}
-          </row>
-        </col>
-      )),
+    // 仅按 changed 缓存弹窗会吞掉输入框的焦点变化。
+    render: () => (
+      <col px={12} py={10} gap={8} align="center">
+        {panel(456)}
+        <row w="full" gap={8} justify="end">
+          {button(tr('action.cancel'), close)}
+          {button(
+            tr('action.ok'),
+            () => {
+              if (!ready() || !save) return
+              const apply = save,
+                color = value()
+              close()
+              apply(color)
+            },
+            { key: 'picker-save', disabled: !ready(), variant: 'primary' },
+          )}
+        </row>
+      </col>
+    ),
   })
   return {
-    hex,
+    value,
     panel,
     ready,
     sync,

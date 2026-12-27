@@ -11,3 +11,7 @@ export const TOOLBAR_HEIGHT = 32
 export const BATCH_HEIGHT = 48
 export const HEADER_HEIGHT = 36
 export const ROW_GAP = 2
+export const SESSION_HEIGHT = { SINGLE: 26, DOUBLE: 40 } as const
+export const BADGE = { SIZE: 18, RADIUS: 5, PATTERN: 13, INITIAL: 12 } as const
+export const SUMMARY_GAP = { NORMAL: 7, COMPACT: 3 } as const
+export const STATUS_SIZE = { RUNNING: 13, NORMAL: 14 } as const

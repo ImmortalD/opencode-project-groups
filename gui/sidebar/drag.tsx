@@ -1,5 +1,7 @@
 import { relocation } from '../services/relocate'
-import type { Host, Store, Row, ProjectRow, ScrollState } from '../types/types'
+import type { Host, Store, Row, ProjectRow, ScrollState, Placement } from '../types/types'
+import { orderKey } from '../core/keys'
+import { GROUP } from '../constants/groups'
 export interface Target {
   id: string
   center: number
@@ -18,7 +20,7 @@ interface Gesture {
   destination?: string
   retarget?: (() => void) | null
 }
-export type Move = (from: string, to: string, position: string) => void
+export type Move = (from: string, to: string, position: Placement) => void
 
 // 手势跨重绘保留；每次绘制按当前分组和可见行重新计算目标。
 export function dragController(host: Host, store: Store, redraw: () => void, selecting: () => boolean) {
@@ -101,7 +103,7 @@ export function dragController(host: Host, store: Store, redraw: () => void, sel
         const nearest = rows.reduce((a, b) => (Math.abs(b.center - y) < Math.abs(a.center - y) ? b : a), origin)
         const cross = session && nearest.project && nearest.project.id !== session.projectId
         const outside = session && (Math.abs(nearest.center - y) > 36 || (nearest.header && !cross))
-        // An expanded group may be taller than the whole viewport.
+        // 展开后的分组可能高于视口，此时允许直接跨到相邻标题。
         const adjacent = rows[rows.indexOf(origin) + Math.sign(e.dy)]
         const to = outside
           ? id
@@ -129,7 +131,11 @@ export function dragController(host: Host, store: Store, redraw: () => void, sel
             dy,
             after,
             edge,
-            destination: cross ? (nearest.header ? 'projects' : server + ':' + nearest.project!.key) : group,
+            destination: cross
+              ? nearest.header
+                ? GROUP.PROJECTS
+                : orderKey(server, nearest.project!.key)
+              : group,
             retarget: session ? () => onDrag({ phase: 'move', dy: delta }) : null,
           }
           if (start) {

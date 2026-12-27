@@ -17,7 +17,8 @@ export interface Element {
 export type Event = { t: number; type: string; [key: string]: unknown }
 
 // 每个回放独立使用临时配置，避免真实插件、信任弹窗及偏好影响场景。
-export function replay(plugin = path.resolve(import.meta.dirname, '../../gui')) {
+// 可指定本机安装目录验证部署结果；显式传入的 TSX 测试插件仍使用自己的目录。
+export function replay(plugin = process.env.PROJECT_GROUPS_GUI || path.resolve(import.meta.dirname, '../../gui')) {
     const exe =
         process.env.OPENCODE_DESKTOP ||
         path.join(process.env.LOCALAPPDATA ?? '', 'Programs/@opencode-aidesktop/opencode-desktop.exe')

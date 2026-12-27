@@ -1,12 +1,13 @@
 import { tr } from '../i18n/index'
-import type { Host, Store, Row, ProjectRow } from '../types/types'
-import { reorder } from '../core/preferences'
-import { eligible, rank } from '../core/query'
+import type { Host, Store, Row, ProjectRow, Placement } from '../types/types'
+import { afterManualMove, reorder } from '../core/ordering'
+import { projectKey, orderKey } from '../core/keys'
+import { eligible } from '../core/query'
 
 function relocation(host: Host, store: Store) {
     const pending = new Set()
     let confirmed = false
-    return async function relocate(session: Row, target: ProjectRow, anchor: string, placement: string) {
+    return async function relocate(session: Row, target: ProjectRow, anchor: string, placement: Placement) {
         const server = session.serverId,
             dir = target.directory
         if (pending.has(session.key) || server !== host.current() || target.serverId !== server) return
@@ -41,8 +42,8 @@ function relocation(host: Host, store: Store) {
             const p = store.get(),
                 orders = { ...p.orders },
                 cfg = p.config.projects
-            const source = server + ':' + server + ':project:' + session.projectId,
-                dest = server + ':' + target.key
+            const source = orderKey(server, projectKey(server, session.projectId)),
+                dest = orderKey(server, target.key)
             if (orders[source]) orders[source] = orders[source].filter((k) => k !== session.key)
             const items = eligible(target.children, cfg, 0, false, true, orders[dest])
             const keys = items.map((x) => x.key).filter((k) => k !== session.key)
@@ -50,8 +51,7 @@ function relocation(host: Host, store: Store) {
             orders[dest] = ref
                 ? reorder([...keys, session.key], session.key, anchor, placement)
                 : [session.key, ...keys]
-            const projects = { ...cfg }
-            if (ref && rank(ref, cfg) !== rank(session, cfg)) projects.priority = []
+            const projects = afterManualMove(cfg, session, ref)
             store.set({
                 orders,
                 config: { ...p.config, projects },

@@ -1,4 +1,6 @@
 import { tr, confirmation } from '../i18n/index'
+import { GROUP, STATUS, isPriority, isStatusGroup } from '../constants/groups'
+import { SORT, FORMAT, option } from '../constants/options'
 import type { Host, Store, Row, SessionRow, ProjectRow, Point, Flag, Config, Group } from '../types/types'
 import { execute } from '../core/batch'
 import { sorts, formats } from '../core/query'
@@ -190,21 +192,21 @@ function actions(host: Host, store: Store) {
     }
     async function quick(only: Group, anchorKey: string) {
         const c = store.get().config[only]
-        const choices = (field: 'format', names: string[]) =>
-            names.map((name, i) => item(field + i, name, c[field] === i))
+        const choices = (field: 'format' | 'sort', options: [number, string][]) =>
+            options.map(([value, name]) => item(field + value, name, c[field] === value))
         const options = [
-            sub(
-                tr('sort.title'),
-                sorts().map((name, i) => item('sort' + (i + 1), name, c.sort === i + 1)),
-            ),
+            sub(tr('sort.title'), choices('sort', sorts())),
         ]
-        if (only !== 'running' && only !== 'unread')
+        if (!isStatusGroup(only))
             options.push({
                 title: tr('sort.priority'),
-                detail: c.priority.map((k) => labels[k as Group]).join(' → ') || tr('common.none'),
+                detail:
+                    c.priority.map((k) => (k === STATUS.INPUT ? tr('status.input') : labels[k])).join(' → ') ||
+                    tr('common.none'),
                 children: [
-                    item('running', tr('sort.runningFirst'), c.priority.includes('running')),
-                    item('unread', tr('sort.unreadFirst'), c.priority.includes('unread')),
+                    item(STATUS.RUNNING, tr('sort.runningFirst'), c.priority.includes(STATUS.RUNNING)),
+                    item(STATUS.UNREAD, tr('sort.unreadFirst'), c.priority.includes(STATUS.UNREAD)),
+                    item(STATUS.INPUT, tr('sort.inputFirst'), c.priority.includes(STATUS.INPUT)),
                     item('none', tr('sort.clearPriority'), !c.priority.length),
                 ],
             })
@@ -213,8 +215,8 @@ function actions(host: Host, store: Store) {
             ['created', tr('time.created')],
             ['updated', tr('time.updated')],
         ]
-        if (only !== 'running') fields.unshift(['unreadDuration', tr('time.showLast')])
-        if (only !== 'unread') fields.unshift(['duration', tr('time.showRunning')])
+        if (only !== GROUP.RUNNING) fields.unshift(['unreadDuration', tr('time.showLast')])
+        if (only !== GROUP.UNREAD) fields.unshift(['duration', tr('time.showRunning')])
         options.push(
             sub(
                 tr('session.details'),
@@ -224,7 +226,7 @@ function actions(host: Host, store: Store) {
             sep,
             item('settings', tr('settings.open')),
         )
-        if (only === 'projects')
+        if (only === GROUP.PROJECTS)
             options.push(item('expand', tr('project.expandAll')), item('collapse', tr('project.collapseAll')))
         options.push(sep, item('reset', tr('group.reset')))
         const id = await svc('Menu').OpenAsync({ anchorKey, items: options })
@@ -233,15 +235,16 @@ function actions(host: Host, store: Store) {
         if (id === 'reset') return store.dispatch({ only, reset: true })
         if (id === 'expand' || id === 'collapse') {
             const keys = groups(host.snapshot()).projects.map((x) => x.key)
-            const folded = store.get().folded.filter((k) => k !== 'projects' && !keys.includes(k))
+            const folded = store.get().folded.filter((k) => k !== GROUP.PROJECTS && !keys.includes(k))
             return store.set({ folded: id === 'collapse' ? [...folded, ...keys] : folded })
         }
-        let patch
-        if (id.startsWith('sort')) patch = { sort: +id.slice(4) }
-        else if (id.startsWith('format')) patch = { format: +id.slice(6) }
-        else if (['running', 'unread', 'none'].includes(id))
+        let patch: Partial<Config>
+        if (id.startsWith('sort')) patch = { sort: option(SORT, +id.slice(4), c.sort) }
+        else if (id.startsWith('format')) patch = { format: option(FORMAT, +id.slice(6), c.format) }
+        else if (isPriority(id) || id === 'none')
             patch = { priority: id === 'none' ? [] : toggle(c.priority, id) }
-        else patch = { [id]: !c[id as keyof Config] }
+        else if (fields.some(([key]) => key === id)) patch = { [id]: !c[id as keyof Config] }
+        else return
         store.dispatch({ only, patch })
     }
     return { run, menu, projectMenu, quick, opened, flag }

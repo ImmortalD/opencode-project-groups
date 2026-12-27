@@ -1,6 +1,9 @@
+import type { Group, Priority, Status, SummaryKey, SummaryPart } from '../constants/groups'
+import type { ValueOf, SORT, FORMAT, ICON_RULE, SCOPE, PREVIEW } from '../constants/options'
 export type Host = ReturnType<typeof import('../services/host').connect>
 export type Store = ReturnType<typeof import('../core/preferences').preferences>
-export type Group = keyof typeof import('../core/groups').labels
+export type { Group }
+export type Placement = 'before' | 'after'
 export type LayoutObserver = ReturnType<typeof import('../navigation/geometry').observeLayout>
 export type Point = { x: number; y: number }
 export type Rect = Point & { width: number; height: number }
@@ -27,6 +30,7 @@ export interface SessionRow extends Timing {
     archived?: boolean
     pending?: boolean
     error?: boolean
+    input?: boolean
     hidden?: boolean
     pin?: boolean
     projectName?: string
@@ -54,13 +58,13 @@ export interface Snapshot {
 }
 export type Groups = Record<Exclude<Group, 'projects'>, Row[]> & { projects: ProjectRow[] }
 export type SummaryField = 'headerSummary' | 'projectSummary'
-export type Summary<K extends SummaryField> = Record<K, string[]> &
+export type Summary<K extends SummaryField> = Record<K, SummaryKey[]> &
     Record<`${K}Shown`, Record<string, boolean>> &
-    Record<`${K}Parts`, Record<string, string[]>> &
+    Record<`${K}Parts`, Record<string, SummaryPart[]>> &
     Record<`${K}DotColors`, Record<string, string>>
 export interface Config extends Summary<'headerSummary'>, Partial<Summary<'projectSummary'>> {
-    sort: number
-    priority: string[]
+    sort: ValueOf<typeof SORT>
+    priority: Priority[]
     maxRows: number
     updatedDays: number
     createdDays: number
@@ -73,15 +77,15 @@ export interface Config extends Summary<'headerSummary'>, Partial<Summary<'proje
     reverse: boolean
     createdLabel: boolean
     updatedLabel: boolean
-    format: number
+    format: ValueOf<typeof FORMAT>
     relativeDays: number
-    sessionStatuses: string[]
+    sessionStatuses: Status[]
     showEmptyProjects?: boolean
 }
 export interface IconStyle {
     shape: number
     color: string
-    rule: number
+    rule: ValueOf<typeof ICON_RULE>
 }
 export interface Flag {
     pin?: boolean
@@ -92,6 +96,7 @@ export interface Flag {
 }
 export type Orders = Record<string, string[]>
 export interface Preferences {
+    defaultsVersion: number
     config: Record<Group, Config>
     order: Group[]
     orderVersion: number
@@ -104,21 +109,19 @@ export interface Preferences {
     initials: boolean
     hiddenDirectories: string[]
     hideNativeSessions: boolean
+    animateRunning: boolean
     sidebarHeight?: number
-    nav: { show: boolean; length: number; gap: number; preview: string; distance: number }
+    nav: { show: boolean; length: number; gap: number; preview: ValueOf<typeof PREVIEW>; distance: number }
     undo: null | { key: Group; value: Config; orders: Orders }
 }
-export interface Action {
-    undo?: boolean
-    global?: Partial<Preferences>
-    only?: Group
-    reset?: boolean
-    patch?: Partial<Config>
-    icon?: string
-    value?: Partial<IconStyle>
-}
+export type Action =
+    | { undo: true }
+    | { global: Partial<Preferences> }
+    | { only: Group; reset: true; patch?: never }
+    | { only: Group; patch: Partial<Config>; reset?: never }
+    | { icon: string; value: Partial<IconStyle> }
 export interface Search {
-    scope: number
+    scope: ValueOf<typeof SCOPE>
     text: string
     regex?: boolean
     cc?: boolean
@@ -128,10 +131,12 @@ export interface Search {
 export interface WindowMetrics {
     height: number
     sidebarWidth?: number
+    sectionWidth?: number
 }
 export interface ListRow {
     key: string
     height: number
+    clock?: { session: SessionRow; config: Config; group: Group }
     render: () => UiNode
 }
 export interface ScrollState {

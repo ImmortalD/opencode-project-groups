@@ -1,7 +1,8 @@
+import { ICON_RULE, option } from '../constants/options'
 import ui from '@opencode/ui'
 import type { Host, Store, Groups, Preferences, ProjectRow, IconStyle } from '../types/types'
 import { tr } from '../i18n/index'
-import { badge, style, patterns, palette } from '../components/icons'
+import { badge, style, patterns, palette, showInitial } from '../components/icons'
 import { card } from '../components/forms'
 import { button, weak, check, select } from '../components/controls'
 import type { picker } from '../components/color'
@@ -12,8 +13,7 @@ export function iconSettings(
   store: Store,
   colors: ReturnType<typeof picker>,
 ) {
-  const input = ctx.CreateEditor(),
-    hex = colors.hex
+  const input = ctx.CreateEditor()
   const { dispatch, set } = store
   const redraw = () => changed.Fire()
   input.Changed.Connect(redraw)
@@ -30,14 +30,7 @@ export function iconSettings(
         </row>
         <box w="full" h={1} fill="border-weak" />
         <row w="full" gap={8} align="center" wrap={true}>
-          <field
-            editor={input}
-            placeholder={tr('icons.search')}
-            grow={1}
-            shrink={true}
-            minW={160}
-            size="small"
-          />
+          <field editor={input} placeholder={tr('icons.search')} grow={1} shrink={true} minW={160} size="small" />
           {select(
             tr('icons.type'),
             [
@@ -68,7 +61,7 @@ export function iconSettings(
     const filtered = []
     for (const x of g.projects) {
       const v = style(p, x),
-        kind = v.shape ? 3 : v.rule === 1 || (!v.rule && p.initials) ? 1 : 2
+        kind = v.shape ? 3 : showInitial(v.rule, p.initials) ? 1 : 2
       const type =
         kind === 3
           ? tr('icons.customName', { name: tr(patterns[v.shape]?.[0] ?? 'pattern.initial') })
@@ -93,12 +86,13 @@ export function iconSettings(
           {select(
             tr('icons.initial'),
             [
-              [0, tr('icons.default')],
-              [1, tr('icons.always')],
-              [2, tr('icons.never')],
+              [ICON_RULE.INHERIT, tr('icons.default')],
+              [ICON_RULE.SHOW, tr('icons.always')],
+              [ICON_RULE.HIDE, tr('icons.never')],
             ],
             v.rule,
-            (rule) => dispatch({ icon: x.key, value: { ...v, rule: +rule } }),
+            (rule) =>
+              dispatch({ icon: x.key, value: { ...v, rule: option(ICON_RULE, +rule, ICON_RULE.INHERIT) } }),
             { w: 112 },
           )}
           {button(
@@ -110,7 +104,9 @@ export function iconSettings(
             },
             { variant: 'outline' },
           )}
-          {button(tr('action.reset'), () => dispatch({ icon: x.key, value: { rule: v.rule } }), { variant: 'ghost' })}
+          {button(tr('action.reset'), () => dispatch({ icon: x.key, value: { rule: v.rule } }), {
+            variant: 'ghost',
+          })}
         </row>,
       )
     }
@@ -128,7 +124,7 @@ export function iconSettings(
       draft = null
       host.svc('Dialog').Close()
     }
-    const value = { ...draft.value, color: hex.Text() }
+    const value = { ...draft.value, color: colors.value() }
     const reset = () => {
       draft!.value = { ...value, shape: 0 }
       colors.sync(style({ ...p, icons: {} }, project).color)
@@ -217,7 +213,8 @@ export function iconSettings(
     onDismiss: () => {
       draft = null
     },
-    render: (view) => view.Memo('icon-editor', changed.Version(), iconEditor),
+    // 弹窗里的输入框需要宿主在焦点变化时重新渲染。
+    render: iconEditor,
   })
   return icons
 }

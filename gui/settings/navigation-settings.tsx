@@ -1,3 +1,5 @@
+import { LIMITS, NAV_LENGTH, NAV_GAP, PREVIEW, option } from '../constants/options'
+import { RAIL_SCALES } from '../navigation/constants'
 import { tr } from '../i18n/index'
 import { check } from '../components/controls'
 import { setting, card, segments, type numericInputs } from '../components/forms'
@@ -22,8 +24,14 @@ export function navigationSettings(
             setting(
               tr('nav.offset'),
               tr('nav.offsetHint'),
-              spinner('nav-distance', tr('nav.offsetLabel'), 'px', n.distance, -500, 999, (distance) =>
-                save({ distance }),
+              spinner(
+                'nav-distance',
+                tr('nav.offsetLabel'),
+                'px',
+                n.distance,
+                LIMITS.distance.min,
+                LIMITS.distance.max,
+                (distance) => save({ distance }),
               ),
             ),
             setting(
@@ -32,9 +40,9 @@ export function navigationSettings(
               segments(
                 tr('nav.length'),
                 [
-                  [12, tr('nav.short')],
-                  [17, tr('nav.standard')],
-                  [22, tr('nav.long')],
+                  [NAV_LENGTH.SHORT, tr('nav.short')],
+                  [NAV_LENGTH.STANDARD, tr('nav.standard')],
+                  [NAV_LENGTH.LONG, tr('nav.long')],
                 ],
                 n.length,
                 (v) => save({ length: +v }),
@@ -46,9 +54,9 @@ export function navigationSettings(
               segments(
                 tr('nav.spacing'),
                 [
-                  [7, tr('nav.compact')],
-                  [10, tr('nav.standard')],
-                  [14, tr('nav.relaxed')],
+                  [NAV_GAP.COMPACT, tr('nav.compact')],
+                  [NAV_GAP.STANDARD, tr('nav.standard')],
+                  [NAV_GAP.RELAXED, tr('nav.relaxed')],
                 ],
                 n.gap,
                 (v) => save({ gap: +v }),
@@ -60,12 +68,12 @@ export function navigationSettings(
               segments(
                 tr('nav.hover'),
                 [
-                  ['qa', tr('nav.qa')],
-                  ['q', tr('nav.questions')],
-                  ['off', tr('action.close')],
+                  [PREVIEW.ANSWER, tr('nav.qa')],
+                  [PREVIEW.QUESTION, tr('nav.questions')],
+                  [PREVIEW.OFF, tr('action.close')],
                 ],
                 n.preview,
-                (v) => save({ preview: v }),
+                (v) => save({ preview: option(PREVIEW, v, PREVIEW.ANSWER) }),
               ),
             ),
           ]
@@ -112,8 +120,13 @@ export function navigationSettings(
           shrink={false}
           {...(n.distance < 0 ? { pin: { left: Math.max(16, 100 + Math.round(n.distance * 0.5)), top: 20 } } : {})}
         >
-          {[1.4, 1.85, 2.6, 1.85, 1.4].map((m) => (
-            <box w={n.length * m} h={3} radius={2} fill={m === 2.6 ? 'text-strong' : 'text-weaker'} />
+          {[2, 1, 0, 1, 2].map((distance) => (
+            <box
+              w={n.length * RAIL_SCALES[distance]}
+              h={3}
+              radius={2}
+              fill={distance === 0 ? 'text-strong' : 'text-weaker'}
+            />
           ))}
         </col>
       </row>

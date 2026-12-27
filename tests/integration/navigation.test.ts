@@ -84,24 +84,24 @@ test('布局快照缓存并由BoundsChanged失效', async () => {
     assert.equal(reads, first * 2)
 })
 
-test('时间轴连续更新合并为一次重绘，导航不订阅输入框变化', async () => {
+test('时间轴连续更新合并为一次重绘，不订阅输入框焦点', async () => {
+    let focusConnected = false
     const app = overlayFixture({
         beforeInit: (s) => {
             s.Composer = {
-                TextChanged: {
-                    Connect: () => {
-                        throw Error('不应订阅输入框内容')
-                    },
-                },
+                Active: () => true,
+                IsEmpty: () => true,
+                TextChanged: { Connect: () => {} },
                 FocusChanged: {
                     Connect: () => {
-                        throw Error('不应订阅输入框焦点')
+                        focusConnected = true
                     },
                 },
             }
         },
     })
     await app.ready
+    assert.equal(focusConnected, false)
     const before = app.pendingDelays()
     app.services.Timeline.Changed.Fire()
     app.services.Timeline.Changed.Fire()
@@ -242,6 +242,33 @@ test('兼容导航区分默认与已拖动会话宽度', () => {
     assert.ok(Math.abs(chooseSidebarModel(1670.67, 963.33, 400).width - 283.33) <= 0.5)
 })
 
+test('侧栏自身宽度定位横杆，右侧分屏拖动、停顿和切换会话不触发 ResizeSide', async () => {
+    let raw = 566, id = 'a', resized = 0
+    const app = overlayFixture({
+        seed: { nav: { distance: 9 } },
+        beforeInit(s) {
+            delete s.Layout.Bounds
+            s.Sessions.Routed = () => ({ id, serverId: 'local' })
+            s.Layout.RegionOpen = () => true
+            s.Layout.SideWidth = () => raw
+            s.Layout.ResizeSide = () => resized++
+        },
+    })
+    await app.ready
+    const probe = required(app.render().find(n => n.key === 'sidebar-width'))
+    const rail = () => app.render('window.overlay', { width: 1800, height: 900 }).find(n => n.key === 'question-rail')
+    assert.equal(rail(), undefined)
+    probe.onScroll({ maxX: 1024 - 382.5 })
+    for (raw of [566, 640, 736, 736, 807.5, 320, 448, 586.25]) {
+        await app.tick()
+        assert.equal(required(rail()).pin.left, 413.5)
+    }
+    id = 'b'
+    probe.onScroll({ maxX: 1024 - 452 })
+    assert.equal(required(rail()).pin.left, 483)
+    assert.equal(resized, 0)
+})
+
 test('兼容导航通过ResizeSide探测并恢复会话栏后确定侧栏宽度', async () => {
     const W = 1670.67,
         S = 489.33
@@ -267,6 +294,7 @@ test('兼容导航通过ResizeSide探测并恢复会话栏后确定侧栏宽度'
     await app.ready
     const rail = () =>
         app.render('window.overlay', { width: W, height: 1268 }).find((n) => n.key === 'question-rail')
+    await app.tick() // No sidebar slot measurement; enable the legacy fallback.
     rail()
     await app.tick()
     rail()
@@ -295,6 +323,7 @@ test('旧窗口缓存不能把导航推入正文，切换会话后按当前聊�
     await app.ready
     const rail = () =>
         app.render('window.overlay', { width: 1568, height: 1064 }).find((n) => n.key === 'question-rail')
+    await app.tick()
     for (const raw of [509.3, 632]) {
         side = raw
         if (id === 'a') assert.equal(rail(), undefined)

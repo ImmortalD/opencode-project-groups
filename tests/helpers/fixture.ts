@@ -3,6 +3,7 @@ import { createLoader } from './loader.ts'
 import { mockI18n } from './i18n.ts'
 export interface Options {
     seed?: object
+    stores?: Record<string, unknown>
     cacheMemo?: boolean
     bounds?: Record<string, Rect>
     beforeInit?: (services: Services) => void
@@ -21,7 +22,7 @@ export type MenuItem = {
 }
 export type MenuSpec = { items: MenuItem[]; x: number; y: number }
 export type Node = {
-    shapes: { kind: string; stroke?: string; color?: string; fill?: string }[]
+    shapes: { kind: string; stroke?: string; color?: string; fill?: string; fillRule?: 'evenodd' | 'nonzero'; d?: string; strokeWidth?: number }[]
     children: Node[]
     [key: string]: any
 }
@@ -119,15 +120,32 @@ function fixture(options: Options = {}) {
                 return 't'
             },
         },
-        Store: {
-            Value: () => ({
-                Get: () => saved,
-                Set: (x: object) => {
-                    saved = x
+        Store: (() => {
+            const handles: Record<string, { Get: () => unknown; Set: (x: any) => unknown; Changed: object }> = {}
+            return {
+                Value: (name: string, initial: unknown) => {
+                    if (handles[name]) return handles[name]
+                    if (name === 'preferences')
+                        return (handles[name] = {
+                            Get: () => saved,
+                            Set: (x: object) => {
+                                saved = x
+                            },
+                            Changed: signal(),
+                        })
+                    let value = structuredClone(options.stores?.[name] ?? initial)
+                    const changed = signal()
+                    return (handles[name] = {
+                        Get: () => value,
+                        Set: (x: unknown) => {
+                            value = x
+                            changed.Fire(x)
+                        },
+                        Changed: changed,
+                    })
                 },
-                Changed: signal(),
-            }),
-        },
+            }
+        })(),
         Timeline: {
             Turns: () => [],
             ActiveMessage: () => null,

@@ -1,3 +1,4 @@
+import { sessionKey } from '../core/keys'
 import { tr } from '../i18n/index'
 interface Question {
     id: string
@@ -37,7 +38,7 @@ export function questionHistory(server: ServerService, redraw: () => void) {
     const histories = new Map<string, Question[]>(),
         loading = new Set<string>()
     function loadHistory(s: Session, force = false) {
-        const hkey = s.serverId + ':' + s.id
+        const hkey = sessionKey(s.serverId, s.id)
         if (loading.has(hkey)) return
         const old = histories.get(hkey)
         if (old && !force) return

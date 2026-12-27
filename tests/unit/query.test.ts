@@ -88,10 +88,27 @@ test('汇总按会话和真实项目计数', () => {
     assert.deepEqual(
         counts([
             { projectId: 'a', pending: 'permission', busy: true },
-            { projectId: 'a', pending: 'question', error: true },
+            { projectId: 'a', pending: 'question', error: true, input: true },
             { projectId: 'global', unread: true },
         ]),
-        { projects: 1, sessions: 3, running: 1, unread: 1, pending: 2, error: 1 },
+        { projects: 1, sessions: 3, running: 1, unread: 1, pending: 2, error: 1, input: 1 },
+    )
+})
+test('优先排序支持正在输入并按勾选顺序重排', () => {
+    const rows = [
+        { key: 'unread', updated: 30, unread: true },
+        { key: 'input', updated: 10, input: true },
+        { key: 'both', updated: 20, input: true, unread: true },
+        { key: 'pin', updated: 1, input: true, pin: true },
+    ]
+    const cfg = { sort: 4, keep: true, maxRows: 5, priority: ['input', 'unread'] }
+    assert.deepEqual(
+        visible(rows, cfg, 1000).map((x: { key: string }) => x.key),
+        ['pin', 'both', 'input', 'unread'],
+    )
+    assert.deepEqual(
+        visible(rows, { ...cfg, priority: ['unread', 'input'] }, 1000).map((x: { key: string }) => x.key),
+        ['pin', 'unread', 'both', 'input'],
     )
 })
 test('流式更新不重置，后台完成标记未读，打开清除', () => {

@@ -26,7 +26,7 @@ section{border-top:1px solid #e8e9ed;margin-top:22px}.options{display:flex;gap:5
 @media(max-width:610px){body{display:block}aside{height:78vh;position:relative;border-bottom:1px solid #ddd}main{padding:24px}}
 .toolbar{display:flex;align-items:center;margin:13px 0 3px}.toolbar .head{margin:0;flex:1}.gear{padding:6px;color:#676c75}
 .badge{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;flex:none;background:var(--paint);color:white;box-shadow:inset 0 -2px 3px #0001}.badge svg{width:16px;height:16px;stroke-width:1.8}
-.elapsed{font:12px Consolas,monospace;color:#54698e}.spin{border-color:#c7d4ea;border-top-color:#16a34a;flex:none}.row:hover .elapsed{display:inline}
+.elapsed{font:12px Consolas,monospace;color:#54698e}.spin{border-color:#c7d4ea;border-top-color:#34c759;flex:none}.row:hover .elapsed{display:inline}
 .completedDuration{font-size:11.5px;color:#737d8e;white-space:nowrap;font-variant-numeric:tabular-nums;flex:none}.selected .completedDuration{color:#52627b}
 #fly{position:fixed;z-index:4;display:flex;align-items:start;max-width:98vw}#fly>div,dialog{background:white;border:1px solid #dddfe4;padding:5px;border-radius:10px;box-shadow:0 7px 25px #151a281b}#fly button{width:100%;white-space:nowrap;justify-content:space-between;gap:16px}#fly>div{min-width:176px;max-height:90vh;overflow:auto}
 #settings{position:fixed;inset:0;background:#fff;z-index:6;display:grid;grid-template-columns:clamp(210px,28vw,310px) 1fr;color:#222}
@@ -244,13 +244,12 @@ button.moreRows.indent{margin-left:16px}
 #list.batchView .head .label,#list.batchView .project .label{padding-right:0}
 .rsum-pill{display:inline-flex;align-items:center;gap:8px;font-size:12px;line-height:1;white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
 .rsum-item{display:inline-flex;align-items:center;gap:4px}
-.rsum-dot{width:7px;height:7px;border-radius:50%;background:#f59e0b;flex:none;box-shadow:0 0 0 2px rgba(245,158,11,.14)}
-.rsum-run{width:10px;height:10px;border-radius:50%;border:1.6px solid currentColor;border-right-color:transparent;display:inline-block;flex:none;animation:spin .9s linear infinite}
-.rsum-ico{width:11px;height:11px;display:inline-flex;align-items:center;justify-content:center;flex:none}
-.rsum-ico svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rsum-run{width:13px;height:13px;display:inline-block;flex:none;animation:spin .9s linear infinite}
+.rsum-ico{width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.rsum-ico svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rsum-num{font-weight:650;font-size:12px}
 .rsum-label{font-size:11.5px;font-weight:550}
-.rsum-item.running .rsum-num,.rsum-item.running .rsum-label,.rsum-item.unread .rsum-num,.rsum-item.unread .rsum-label,.rsum-item.pending .rsum-num,.rsum-item.pending .rsum-label,.rsum-item.error .rsum-num,.rsum-item.error .rsum-label{color:#2456a2}
+.rsum-item.running .rsum-num,.rsum-item.running .rsum-label,.rsum-item.unread .rsum-num,.rsum-item.unread .rsum-label,.rsum-item.pending .rsum-num,.rsum-item.pending .rsum-label,.rsum-item.error .rsum-num,.rsum-item.error .rsum-label,.rsum-item.input .rsum-num,.rsum-item.input .rsum-label{color:#2456a2}
 .rsum-item.plain .rsum-num{color:#4d5561;font-weight:600}
 .rsum-item.plain .rsum-label{color:#7a828e;font-weight:500}
 
@@ -263,18 +262,20 @@ button.moreRows.indent{margin-left:16px}
 .rsum-pill .rsum-item :is(.rsum-num,.rsum-label){color:#737984;font-size:10px;font-weight:500}
 .rsum-pill .rsum-item:not(.plain) :is(.rsum-num,.rsum-label){color:#2456a2}
 .rsum-pill .rsum-item.unread :is(.rsum-num,.rsum-label){color:var(--unread)}
-.rsum-dot{box-shadow:none!important;display:inline-block}
 .pp-row{padding-left:0}
 
 #settings{display:block;width:100%;height:100%;border:none;z-index:100}
 #list .head,#list .project{height:36px;margin:0;gap:5px;overflow:hidden}
 #list :is(.head,.project) .label{flex:0 0 auto;max-width:50%;padding:0}
 #list .row:not(.project){gap:4px;height:28px}
-#list .row.dated{height:40px}
+#list .head>.label{color:#18191b}
+#list .project .badge{width:18px;height:18px;border-radius:5px;font-size:12px;line-height:1}
+#list .project .badge svg{width:13px;height:13px}
+#list .row.dated{height:40px;margin-bottom:2px;padding-block:4px;line-height:17px;row-gap:2px}
+#list .row.dated>.stamp{line-height:13px}
 #list .load-row{padding-left:10px}
 #list .load-row.child{padding-left:26px}
-#list .compact .rsum-item:has(.rsum-dot,.rsum-run,.rsum-ico) .rsum-label{display:none}
-#list .truncated .rsum-pill{gap:3px}
+#list .compact .rsum-pill{gap:3px}
 #list .truncated:after{content:'…'}
 #list :is(.toolbar,.projectWrap):hover .rsum-pill{visibility:hidden}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -319,7 +320,7 @@ button.moreRows.indent{margin-left:16px}
 <p>后台会话完成后，蓝点表示有新回复。打开会话即可清除未读标记，也可以右键手动切换已读和未读。</p>
 <div class="options"><button id="finishOther">模拟后台会话完成</button><button id="unreadDemo">设置未读分组</button></div>
 <p>点击分组右侧的设置按钮，可调整会话排序、优先排序、会话信息和时间格式。拖动项目名称可以调整项目顺序。</p>
-<p>置顶会话始终排在最前。在设置页的「优先排序」中勾选「运行中」或「未读」，可让这些会话紧随其后。两项都勾选时，可拖动调整先后顺序。</p>
+<p>置顶会话始终排在最前。设置页或齿轮菜单的「优先排序」默认勾选「运行中优先」「未读优先」「正在输入优先」，可让这些会话紧随其后，也可取消勾选或拖动调整先后顺序。</p>
 <div class="options"><button id="sortDemo">打开项目排序</button><button id="run"></button><button id="iconsDemo">设置项目图标</button></div>
 <p>会话开始运行时，标题右侧会显示计时器。运行结束后计时器自动隐藏，下次从零开始。更多选项见「主页 → 设置 → 会话分组」。</p></section>
 <section><h2>02　项目、最近与对话</h2>
@@ -335,7 +336,9 @@ button.moreRows.indent{margin-left:16px}
 <section><h2>04　悬停与右键</h2>
 <p>将鼠标移到会话上，可查看完整标题、项目、目录和时间。右键打开菜单，移到带箭头的选项上即可展开子菜单。原型支持重命名、置顶、隐藏、归档和删除，其余操作仅供预览。</p></section>
 <section><h2>05　显示与分页</h2>
-<p>运行中、未读、待处理和错误图标可同时显示在标题前。汇总中的零值自动隐藏。默认每页 5 条，每个项目单独加载。点击「更多」追加一页，「全部」展开剩余会话，全部显示后可回到首屏。</p>
+<p>运行中、未读、待处理、错误和正在输入图标可同时显示在标题前。汇总中的零值自动隐藏。默认每页 5 条，每个项目单独加载。点击「更多」追加一页；展开后出现「更少」，每次收起一页；「全部」展开剩余会话，全部显示后可继续「更少」或点击「回到首屏」。</p>
+<p>「正在输入」使用紫色铅笔图标，表示该会话的输入框里有尚未发送的文字或附件。它记录输入过内容的会话（包括没有打开的会话，状态保存在插件偏好中，重启后仍保留），默认勾选并同时显示在会话行和分组标题/项目行汇总中，不影响分组、排序和筛选；可在分组设置的「会话状态图标」中开关行图标，或在「显示顺序」里取消勾选汇总统计。</p>
+<div class="options"><button id="inputDemo">切换当前会话的「正在输入」状态</button></div>
 <p>「隐藏原始的会话」开启后插件占满侧栏下方区域。关闭后可在分组下方查看原生项目和会话列表。</p></section>
 </main>
 <section id="chatScreen" hidden aria-label="会话视图交互演示">
@@ -540,9 +543,12 @@ const extraIcons={
  '星光':'M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9M19 2v6M16 5h6'
 }
 for(const [name,d] of Object.entries(extraIcons)){names.push(name);paths.push(d)}
-const original=[[-1,'#895525'],[1,'#485EC3'],[2,'#148572'],[-1,'#77198F']]
+const projectColors=['#29b765','#f47c30','#3059df','#edb536','#08a4be','#7344e0','#e6469c']
+const original=[[-1,projectColors[0]],[1,projectColors[1]],[2,projectColors[2]],[-1,projectColors[3]]]
+function usesWhiteInk(hex){return projectColors.includes(hex.toLowerCase())}
 const styles=original.map(s=>s.slice())
 function ink(hex){
+ if(usesWhiteInk(hex))return '#fff'
  const [r,g,b]=hex.slice(1).match(/../g).map(h=>parseInt(h,16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4)
  return .2126*r+.7152*g+.0722*b>.18?'#111':'#fff'
 }
@@ -550,11 +556,11 @@ let showInitials=true
 const initialRules=projects.map(()=>0)
 const initialVisible=i=>initialRules[i]===0?showInitials:initialRules[i]===1
 function firstChar(name){return esc(Array.from(name.trim())[0]?.toUpperCase()??'')}
-function badge(i,[shape,color]=styles[i]){return `<span class="badge" style="--paint:${color};color:${ink(color)}">${shape===-1?(initialVisible(i)?firstChar(projects[i]):''):icon(8+shape)}</span>`}
-const palette=Array.from({length:100},(_,k)=>{
- const h=Math.floor(k/4)*15,d=k%4,s=[.72,.83,.54,.64][d],l=[.47,.38,.38,.28][d]
+function badge(i,[shape,color]=styles[i]){return `<span class="badge" style="background:${color};color:${ink(color)}">${shape===-1?(initialVisible(i)?firstChar(projects[i]):''):icon(8+shape)}</span>`}
+const palette=projectColors.concat(Array.from({length:100-projectColors.length},(_,k)=>{
+ const h=Math.floor(k/4)*15,d=k%4,s=[.9,.98,.82,.94][d],l=[.62,.55,.58,.5][d]
  return '#'+[0,8,4].map(n=>{const v=(n+h/30)%12;return Math.round(255*(l-s*Math.min(l,1-l)*Math.max(-1,Math.min(v-3,9-v,1)))).toString(16).padStart(2,'0')}).join('').toUpperCase()
-})
+}))
 
 function editIcon(){openSettings('icons')}
 window.demoShapes=[['首字母 / 纯色',''],...names.map((n,i)=>[n,`<path d="${paths[i+8]}"/>`])]
@@ -645,7 +651,7 @@ function movableSection(header,key){
  header.ondragend=()=>{sectionDragKey=null;list.querySelectorAll('.head.before,.head.after').forEach(el=>el.classList.remove('before','after'))}
 }
 const sortNames=['','最早创建的在前','最近创建的在前','最早更新的在前','最近更新的在前']
-const priorityNames={running:'运行中',unread:'未读'}
+const priorityNames={running:'运行中',unread:'未读',input:'正在输入'}
 function cfgKeyForList(k){return k.startsWith('p')?'projects':['r','s'].includes(k)?'recent':k}
 function cfgForRow(k){return cfgKeyForList(k)==='projects'?config.projects:config[cfgKeyForList(k)]}
 const formats=['智能','相对时间 · 6 天前','日期 · 2026-12-19','日期和时间 · 26-12-19 15:30']
@@ -701,6 +707,7 @@ data[4].started=Date.now()-83000
 data[2].unread=data[7].unread=true
 data[2].lastDuration=83000
 data[7].lastDuration=4*60000+37000
+data[2].input=data[5].input=data[8].input=true
 function openDemoSession(id){
  active=id;data[id].unread=false
  if(!$('home').hidden)showHome(false)
@@ -724,6 +731,7 @@ $('finishOther').onclick=()=>{
 
 data[4].pending=data[4].unread=data[1].error=true
 for(const id of ['timeDemo','rangeDemo','countDemo'])$(id).onclick=()=>openSettings('display','projects')
+$('inputDemo').onclick=()=>{const x=data[active];if(!x||x.removed)return notify('请先选择可用会话');x.input=!x.input;render();notify((x.input?'正在输入':'已清空输入')+' · '+x.title)}
 $('settingsDemo').onclick=()=>openSettings()
 $('unreadDemo').onclick=()=>openSettings('display','unread')
 $('iconsDemo').onclick=()=>openSettings('icons')
@@ -745,7 +753,7 @@ function sorted(a,cfg,index){
  })
 }
 function statusRank(x,cfg){
- const i=cfg.priority.findIndex(item=>item==='running'?x.started:x.unread)
+ const i=cfg.priority.findIndex(item=>item==='running'?x.started:item==='input'?x.input:x.unread)
  return i<0?cfg.priority.length:i
 }
 const expandedLists=new Set()
@@ -784,7 +792,7 @@ function listRange(k,title,projectId){
  more.onclick=e=>{
    const act=e.target.dataset.act
    if(!act)return
-   pages[k]=act==='page-all'?Infinity:act==='page-reset'?size:visible.length+size
+   pages[k]=act==='page-all'?Infinity:act==='page-reset'?size:act==='page-less'?Math.max(size,visible.length-size):visible.length+size
    expandedLists.delete(k);render()
  }
 }
@@ -856,13 +864,21 @@ function group(key,title,count,projectId){
  const ids=(key==='projects'||key==='recent'?listBaseIds('r'):listBaseIds(key)).filter(id=>!data[id].removed&&(!search||search.ids.has(id)))
  const rows=ids.map(id=>data[id])
  const counts={sessions:ids.length,projects:key==='projects'?shownProjects().length:new Set(rows.map(x=>x.p).filter(i=>i>=0)).size}
- for(const k of ['running','unread','pending','error'])counts[k]=rows.filter(x=>x[k==='running'?'started':k]).length
+ for(const k of ['running','unread','pending','error','input'])counts[k]=rows.filter(x=>x[k==='running'?'started':k]).length
  const summary=panel.summaryPillHtml(isProject?'project-summary':'header-summary',isProject?config.projects:config[key],counts)
  const b=add(parent,`<span class="arrow">›</span>${isProject?badge(projectId):''}<span class="label">${title}</span>${summary}`,()=>{fold?folds.delete(key):folds.add(key);render()},(isProject?'row project':'head')+(fold?' fold':''))
 
  const stats=b.querySelector('.rsum-pill')
  if(stats){
-   if(stats.scrollWidth>stats.clientWidth)b.classList.add('compact')
+   if(stats.scrollWidth>stats.clientWidth){
+     b.classList.add('compact')
+     const items=[...stats.children], mid=(items.length-1)/2
+     const order=items.map((_,i)=>i).sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid))
+     for(const i of order){
+       if(stats.scrollWidth<=stats.clientWidth)break
+       if(items[i].querySelector('.rsum-run,.rsum-ico'))items[i].querySelector('.rsum-label')?.remove()
+     }
+   }
    if(stats.scrollWidth>stats.clientWidth){
      b.classList.add('truncated')
      while(stats.lastChild&&stats.scrollWidth>stats.clientWidth)stats.lastChild.remove()
@@ -1057,7 +1073,7 @@ const navTurns=[
  {time:'15:45',q:'显示范围按最近更新天数、创建天数和数量上限三个条件。',a:'时间范围默认不限，分页默认每页 5 条；同时启用两个时间条件时需要同时满足。\n\n项目内每个项目独立计数，最近按合并后的列表计数，底部可以临时展开全部会话。'},
  {time:'15:56',q:'时间显示成 6 天前这种，超过 30 天显示日期，天数要能改。',a:'每个字段按距当前时间分别格式化，不足一秒显示刚刚，其余按秒、分钟、小时和天向下取整。\n\n智能模式使用可配置的阈值天数，默认 30 天；超过阈值时显示本地日期，悬停可看完整时间。'},
  {time:'16:08',q:'把时间行里创建和更新的显示顺序做成可拖动的。',a:'创建和更新显示在同一行，拖动横杆调整先后，也可以按 Alt 加左右方向键完成排序。\n\n每项可以独立开关，Aa 只控制文字标签，隐藏标签后仍然保留时间值。'},
- {time:'16:22',q:'运行中、未读、项目、最近这些计数都做成行内多选，不要下拉框。',a:'数量和图标拆成可勾选、可拖动的小控件，Aa 控制运行中或未读文字，取消勾选即可隐藏。\n\n计数为 0 的统计项自动隐藏；未读圆点还支持单独选择颜色。'},
+ {time:'16:22',q:'运行中、未读、项目、最近这些计数都做成行内多选，不要下拉框。',a:'数量和图标拆成可勾选、可拖动的小控件，Aa 控制运行中或未读文字，取消勾选即可隐藏。\n\n计数为 0 的统计项自动隐藏；未读信封还支持单独选择颜色。'},
  {time:'16:52',q:'再加一个像 ZCode 的会话导航，点击横杆直接跳到对应提问。',a:'先接入 Timeline.Turns，把每轮用户提问映射成左侧横杆，并按当前可见消息同步高亮。\n\n在「会话导航」页签可以调整悬停问答预览、横杆长度和间距。',completed:false}
 ]
 navTurns.forEach(turn=>{if(turn.completed===undefined)turn.completed=true})
@@ -1271,13 +1287,12 @@ button{cursor:pointer}
 .group-acc-title{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0;font-size:15px;font-weight:700}
 .rsum-pill{display:inline-flex;align-items:center;gap:8px;font-size:12px;line-height:1;white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
 .rsum-item{display:inline-flex;align-items:center;gap:4px}
-.rsum-dot{width:7px;height:7px;border-radius:50%;background:#f59e0b;flex:none;box-shadow:0 0 0 2px rgba(245,158,11,.14)}
-.rsum-run{width:10px;height:10px;border-radius:50%;border:1.6px solid currentColor;border-right-color:transparent;display:inline-block;flex:none;animation:spin .9s linear infinite}
-.rsum-ico{width:11px;height:11px;display:inline-flex;align-items:center;justify-content:center;flex:none}
-.rsum-ico svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rsum-run{width:13px;height:13px;display:inline-block;flex:none;animation:spin .9s linear infinite}
+.rsum-ico{width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.rsum-ico svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rsum-num{font-weight:650;font-size:12px}
 .rsum-label{font-size:11.5px;font-weight:550}
-.rsum-item.running .rsum-num,.rsum-item.running .rsum-label,.rsum-item.unread .rsum-num,.rsum-item.unread .rsum-label,.rsum-item.pending .rsum-num,.rsum-item.pending .rsum-label,.rsum-item.error .rsum-num,.rsum-item.error .rsum-label{color:#2456a2}
+.rsum-item.running .rsum-num,.rsum-item.running .rsum-label,.rsum-item.unread .rsum-num,.rsum-item.unread .rsum-label,.rsum-item.pending .rsum-num,.rsum-item.pending .rsum-label,.rsum-item.error .rsum-num,.rsum-item.error .rsum-label,.rsum-item.input .rsum-num,.rsum-item.input .rsum-label{color:#2456a2}
 .rsum-item.plain .rsum-num{color:#4d5561;font-weight:600}
 .rsum-item.plain .rsum-label{color:#7a828e;font-weight:500}
 .rsum-item.unread .rsum-num,.rsum-item.unread .rsum-label{color:var(--unread)}
@@ -1373,7 +1388,22 @@ button{cursor:pointer}
 .swatch:hover{border-color:#c6ccd6;background:#fafbfc}
 .swatch-dot{width:15px;height:15px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(15,23,42,.14);flex:none}
 .swatch-hex{font:600 11px/1 "Segoe UI",sans-serif;color:#555d68;letter-spacing:.2px;font-variant-numeric:tabular-nums}
-.swatch input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0;margin:0}
+.color-panel{width:min(100%,320px);margin:auto;display:grid;gap:12px}
+.color-plane,.color-hue{position:relative;cursor:crosshair;touch-action:none;border-radius:4px}
+.color-plane{aspect-ratio:12/7;background:linear-gradient(transparent,#000),linear-gradient(to right,#fff,transparent),var(--tone)}
+.color-hue{height:16px;flex:1;background:linear-gradient(to right,red,magenta,blue,cyan,lime,yellow,red)}
+.color-plane i,.color-hue i{position:absolute;transform:translate(-50%,-50%);width:15px;height:15px;border:2px solid white;border-radius:50%;box-shadow:0 0 3px #0008;pointer-events:none}
+.color-hue i{top:50%;width:20px;height:20px;background:var(--tone)}
+.color-tools{display:flex;gap:12px;align-items:center;padding-right:8px}
+.color-tools button{width:32px;height:32px;display:grid;place-items:center;background:none;border:0;border-radius:6px;cursor:pointer}
+.color-tools button:hover{background:#eef1f5}
+.color-tools output{width:32px;height:32px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}
+.color-fields{display:grid;grid-template-columns:1.6fr repeat(3,1fr);gap:8px}
+.color-fields label{display:grid;text-align:center;gap:5px;min-width:0;font-size:12px}
+.color-fields input{width:100%;min-width:0;height:32px;text-align:center;border:1px solid #ced3da;border-radius:5px;font-size:14px}
+.color-fields input:invalid{border-color:#c53448}
+.color-fields input:focus-visible{outline:2px solid #3059df}
+.color-panel small{color:#b42338}
 .check-inline,.inline-switch{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#3a4049;cursor:pointer;padding:3px 5px;border-radius:6px;white-space:nowrap;min-height:28px}
 .check-inline:hover{background:#f4f5f7}
 .check-inline input{appearance:none;width:15px;height:15px;border:1.5px solid #b8bfc9;border-radius:4px;margin:0;background:#fff;cursor:pointer;position:relative;flex:none}
@@ -1402,8 +1432,8 @@ button{cursor:pointer}
 .sb-sum{font-size:11px;color:#8a919c;margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums;padding-left:6px;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sb-empty{font-size:11px;color:#a5abb4;margin-left:auto;white-space:nowrap}
 .sb-total{font-size:11px;color:#8a919c;margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:4px}
-.pbadge{width:22px;height:22px;border-radius:6px;display:inline-grid;place-items:center;flex:none;font:700 12px/1 "Segoe UI","Microsoft YaHei",sans-serif;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),inset 0 -2px 3px rgba(0,0,0,.08);overflow:hidden}
-.pbadge svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.pbadge{width:18px;height:18px;border-radius:5px;display:inline-grid;place-items:center;flex:none;font:700 12px/1 "Segoe UI","Microsoft YaHei",sans-serif;box-shadow:inset 0 0 0 1px #0000000d;overflow:hidden}
+.pbadge svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .pbadge.lg{width:48px;height:48px;border-radius:12px;font-size:23px}
 .pbadge.lg svg{width:27px;height:27px}
 
@@ -1421,8 +1451,6 @@ button{cursor:pointer}
 .pv-head strong{font-size:12px;font-weight:650;color:#20252c;font-variant-numeric:tabular-nums}
 .pv-list{margin-top:9px;display:flex;flex-direction:column;gap:6px}
 .pv-row{display:flex;align-items:center;gap:7px;min-width:0;font-size:12px;color:#3e444d}
-.pv-row .pbadge{width:18px;height:18px;border-radius:5px;font-size:10px}
-.pv-row .pbadge svg{width:12px;height:12px}
 .pv-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
 .pv-count{font-size:11.5px;color:#6c7380;font-variant-numeric:tabular-nums;flex:none}
 .pv-count b{color:#1f242b;font-weight:650}
@@ -1455,8 +1483,6 @@ button{cursor:pointer}
 .pp-group{padding:9px 0;border-top:1px solid #e9ecf1}
 .pp-group:first-child{border-top:0;padding-top:2px}
 .pp-group-head{display:flex;align-items:center;gap:7px;min-width:0;margin-bottom:3px}
-.pp-group-head .pbadge{width:19px;height:19px;border-radius:5px;font-size:10px}
-.pp-group-head .pbadge svg{width:12px;height:12px}
 .pp-group-name{font-size:12px;font-weight:600;color:#2a3038;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
 .pp-count{font-size:11px;color:#88909b;flex:none;font-variant-numeric:tabular-nums}
 .pp-empty{font-size:11.5px;color:#9299a3;padding:5px 2px 2px}
@@ -1516,6 +1542,10 @@ button{cursor:pointer}
 .modal-head h3{margin:0;font-size:16px;font-weight:700;color:#1a1e25}
 .modal-head p{margin:6px 0 0;font-size:12.5px;line-height:1.65;color:#6b727e}
 .modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+#colorModal .modal{width:min(480px,100%);padding:10px 12px}
+#colorModal .color-panel{width:100%;gap:10px}
+#colorModal .color-plane{height:168px;aspect-ratio:auto}
+#colorModal .modal-foot{margin-top:8px}
 
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:100;display:flex;align-items:center;gap:14px;background:#22262d;color:#f2f4f7;padding:9px 10px 9px 16px;border-radius:11px;box-shadow:0 12px 36px rgba(15,23,42,.28);font-size:12.5px;max-width:calc(100vw - 32px);animation:toastIn .18s ease}
 .toast button{border:0;background:rgba(255,255,255,.1);color:#cfe0ff;font-size:12px;font-weight:600;padding:5px 9px;border-radius:7px;white-space:nowrap}
@@ -1696,7 +1726,6 @@ table.map{width:100%;border-collapse:collapse;font-size:12.5px;min-width:760px}
 .rsum-pill .rsum-item :is(.rsum-num,.rsum-label){color:#737984;font-size:10px;font-weight:500}
 .rsum-pill .rsum-item:not(.plain) :is(.rsum-num,.rsum-label){color:#2456a2}
 .rsum-pill .rsum-item.unread :is(.rsum-num,.rsum-label){color:var(--unread)}
-.rsum-dot{box-shadow:none!important;display:inline-block}
 .pp-row{padding-left:0}
 </style>
 
@@ -1775,6 +1804,12 @@ table.map{width:100%;border-collapse:collapse;font-size:12.5px;min-width:760px}
   </div>
 </div>
 
+<div class="modal-layer" id="colorModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="选择颜色">
+    <div class="color-panel"></div>
+    <div class="modal-foot"><button class="btn" data-act="close-modal">取消</button><button class="btn primary" data-act="color-save">确定</button></div>
+  </div>
+</div>
 <!-- 图标编辑 -->
 <div class="modal-layer" id="iconModal" hidden>
   <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="iconTitle">
@@ -1831,7 +1866,8 @@ const ICONS = {
   rocket:'<path d="M14 4c3 1 5 3 6 6-2 2-5 4-8 5l-3-3c1-3 3-6 5-8zM7 12l-2 5 5-2M14 7a1.5 1.5 0 1 0 2 2"/>',
   flag:'<path d="M6 21V4M6 4h11l-2 4 2 4H6"/>',
   leaf:'<path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14M5 19c2-4 5-6 9-8"/>',
-  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  pencil:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>'
 };
 const ico = (name, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 6.5"/></svg>';
@@ -1874,16 +1910,16 @@ const META = {
 };
 
 const DEFAULTS = {
-  sort: 4, priority: [], maxRows: 5, updatedDays: 0, createdDays: 0, keep: true,
+  sort: 4, priority: ['running', 'unread', 'input'], maxRows: 5, updatedDays: 0, createdDays: 0, keep: true,
   duration: true, unreadDuration: true, line: true, created: true, updated: true,
   reverse: false, createdLabel: true, updatedLabel: true, format: 0, relativeDays: 30,
-  sessionStatuses:['running','unread','pending','error'],
-  headerSummary: [], headerSummaryShown: { running: true, unread: true, pending: true, error: true, projects: true, sessions: true },
-  headerSummaryParts: { running: ['dot', 'number', 'text'], unread: ['dot', 'number', 'text'], pending: ['dot', 'number', 'text'], error: ['dot', 'number', 'text'] },
-  headerSummaryDotColors: { running: '#06b6d4', unread: '#f59e0b', pending: '#f97316', error: '#ef4444' },
-  projectSummary: ['running', 'unread', 'pending', 'error', 'sessions'], projectSummaryShown: { running: true, unread: true, pending: true, error: true, sessions: true },
-  projectSummaryParts: { running: ['dot', 'number', 'text'], unread: ['dot','number'], pending: ['dot', 'number', 'text'], error: ['dot', 'number', 'text'] },
-  projectSummaryDotColors: { running: '#06b6d4', unread: '#347fea', pending: '#f97316', error: '#ef4444' }
+  sessionStatuses:['running','unread','pending','error','input'],
+  headerSummary: [], headerSummaryShown: { running: true, unread: true, pending: true, error: true, projects: true, sessions: true, input: true },
+  headerSummaryParts: { running: ['dot', 'number', 'text'], unread: ['dot', 'number', 'text'], pending: ['dot', 'number', 'text'], error: ['dot', 'number', 'text'], input: ['dot', 'number', 'text'] },
+  headerSummaryDotColors: { running: '#34c759', unread: '#218732', pending: '#f59e0b', error: '#f43f5e', input: '#a855f7' },
+  projectSummary: ['running', 'unread', 'pending', 'error', 'input', 'sessions'], projectSummaryShown: { running: true, unread: true, pending: true, error: true, sessions: true, input: true },
+  projectSummaryParts: { running: ['dot', 'number', 'text'], unread: ['dot', 'number', 'text'], pending: ['dot', 'number', 'text'], error: ['dot', 'number', 'text'], input: ['dot', 'number', 'text'] },
+  projectSummaryDotColors: { running: '#34c759', unread: '#218732', pending: '#f58000', error: '#ff174d', input: '#941aff' }
 };
 
 /* 分组标题汇总：每个分组可配置的条目与默认顺序（先只保留各自相关的条目） */
@@ -1892,15 +1928,16 @@ const SUMMARY_ITEMS = {
   unread: { label: '未读', kind: 'status' },
   pending: { label: '待处理', kind: 'status' },
   error: { label: '错误', kind: 'status' },
+  input: { label: '正在输入', kind: 'status' },
   projects: { label: '项目', kind: 'plain' },
   sessions: { label: '会话', kind: 'plain' }
 };
 const GROUP_SUMMARY = {
   running: ['running', 'projects'],
-  unread: ['unread', 'pending', 'error', 'projects'],
-  projects: ['running', 'unread', 'pending', 'error', 'projects', 'sessions'],
-  recent: ['running', 'unread', 'pending', 'error', 'projects', 'sessions'],
-  chats: ['running', 'unread', 'pending', 'error', 'sessions']
+  unread: ['unread', 'pending', 'error', 'input', 'projects'],
+  projects: ['running', 'unread', 'pending', 'error', 'input', 'projects', 'sessions'],
+  recent: ['running', 'unread', 'pending', 'error', 'input', 'projects', 'sessions'],
+  chats: ['running', 'unread', 'pending', 'error', 'input', 'sessions']
 };
 const PROJECT_SUMMARY = DEFAULTS.projectSummary;
 function defaultConfig(key) {
@@ -1911,14 +1948,16 @@ function defaultConfig(key) {
   if(key==='projects')cfg.showEmptyProjects=false;
   for(const field of ['headerSummary','projectSummary']){
     for(const k of cfg[field].filter(k=>k==='projects'||k==='sessions')){
-      cfg[field+'Parts'][k]=['number','text']
-      cfg[field+'DotColors'][k]='#737984'
+      cfg[field+'Parts'][k]=['dot','number','text']
+      cfg[field+'DotColors'][k]=k==='projects'?'#009c99':'#3067eb'
     }
   }
   if (key !== 'unread') {
-    cfg.headerSummaryParts.unread = ['dot','number'];
-    cfg.headerSummaryDotColors.unread = '#347fea';
+    cfg.headerSummaryParts.unread = ['dot','number','text'];
+    cfg.headerSummaryDotColors.unread = '#218732';
   }
+  if (key === 'projects') Object.assign(cfg.headerSummaryDotColors, cfg.projectSummaryDotColors);
+  if (key === 'running' || key === 'unread') cfg.priority = [];
   return cfg;
 }
 
@@ -1987,7 +2026,7 @@ function lineOf(row, cfg) {
   return fields.join(' · ');
 }
 function rankOf(x, cfg) {
-  const i = cfg.priority.findIndex(k => k === 'running' ? x.busy : x.unread);
+  const i = cfg.priority.findIndex(k => k === 'running' ? x.busy : k === 'input' ? x.input : x.unread);
   return i < 0 ? cfg.priority.length : i;
 }
 /* 排序并按更新时间/创建时间筛选；最多显示不在这里截断，而是交给分页预览 / 加载更多 */
@@ -2013,11 +2052,11 @@ function baseRows(key) {
   return SESSIONS.filter(s => s.p);
 }
 function groupSummaryCounts(key) {
-  const [running,pending,error,projects,sessions,unread]={
-    running:[3,2,0,2,3,0],unread:[0,2,2,3,6,6],projects:[2,2,2,4,13,5],
-    recent:[2,2,2,3,13,5],chats:[1,2,0,0,6,0]
+  const [running,pending,error,projects,sessions,unread,input]={
+    running:[3,2,0,2,3,0,1],unread:[0,2,2,3,6,6,2],projects:[2,2,2,4,13,5,3],
+    recent:[2,2,2,3,13,5,3],chats:[1,2,0,0,6,0,1]
   }[key];
-  return {running,pending,error,projects,sessions,unread};
+  return {running,pending,error,projects,sessions,unread,input};
 }
 
 /* ============================================================
@@ -2031,8 +2070,73 @@ function segmented(opts, value, attrs = '') {
     `<button type="button" aria-pressed="${String(v) === String(value)}" ${attrs} data-value="${esc(v)}">${esc(label)}</button>`).join('')}</div>`;
 }
 function swatch(field, value, title) {
-  const hex = /^#[0-9a-f]{6}$/i.test(value) ? value : '#347fea';
-  return `<label class="swatch" title="${esc(title)}"><span class="swatch-dot" style="background:${hex}"></span><span class="swatch-hex">${hex.toUpperCase()}</span><input type="color" data-act="set-color" data-field="${field}" value="${hex.toLowerCase()}" aria-label="${esc(title)}"></label>`;
+  const hex = /^#[0-9a-f]{6}$/i.test(value) ? value : '#3b82f6';
+  return `<button class="swatch" title="${esc(title)}" data-act="edit-color" data-field="${field}" value="${hex}"><span class="swatch-dot" style="background:${hex}"></span><span class="swatch-hex">${hex.toUpperCase()}</span></button>`;
+}
+let saveColor = null;
+function colorPanel(root, initial, update, save) {
+  root.innerHTML = `<div class="color-plane"><i></i></div>
+    <div class="color-tools">
+      <button type="button" title="取色" aria-label="取色"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l3-3a2.83 2.83 0 0 1 4 4l-3 3 M12 5l7 7 M14 7L4 17l-1 4 4-1 10-10"/></svg></button>
+      <output></output><div class="color-hue"><i></i></div>
+    </div>
+    <div class="color-fields">${['HEX','R','G','B'].map((name,i)=>`<label><input required spellcheck="false" autocomplete="off" ${i ? 'inputmode="numeric" pattern="[0-9]{1,3}"' : 'pattern="[0-9a-fA-F]{6}"'}>${name}</label>`).join('')}</div>
+    <small hidden>请输入六位 HEX 色值或 0–255 的 RGB 分量</small><input type="color" hidden>`;
+  const find = s => root.querySelector(s);
+  const [hex,...channels] = root.querySelectorAll('.color-fields input');
+  const plane = find('.color-plane'), hue = find('.color-hue'), native = find('[type=color]');
+  let h = 0, s = 0, v = 0;
+  function paint(color,source) {
+    const rgb = color.slice(1).match(/../g).map(x => parseInt(x,16));
+    if (source !== 'drag') {
+      const [r,g,b] = rgb, max = Math.max(...rgb), d = max - Math.min(...rgb);
+      if (d) h = ((max===r ? (g-b)/d : max===g ? 2+(b-r)/d : 4+(r-g)/d)+6)%6/6;
+      s = max ? d/max : 0; v = max/255;
+    }
+    if (source !== 'hex') hex.value = color.slice(1);
+    channels.forEach((el,i) => { if (source !== 'rgb') el.value = rgb[i]; el.setCustomValidity(''); });
+    native.value = color;
+    root.style.setProperty('--tone',`hsl(${360*h} 100% 50%)`);
+    plane.firstChild.style.left = `${s*100}%`;
+    plane.firstChild.style.top = `${(1-v)*100}%`;
+    hue.firstChild.style.left = `${(1-h)*100}%`;
+    find('output').style.background = color;
+    save.disabled = false;
+    find('small').hidden = true;
+    update(color);
+  }
+  const encode = xs => '#' + xs.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
+  root.oninput = e => {
+    if (e.target === native) return paint(native.value);
+    if (e.target === hex) {
+      hex.value = hex.value.trim().replace(/^#/,'');
+      if (hex.validity.valid) return paint('#'+hex.value.toLowerCase(),'hex');
+    } else {
+      channels.forEach(el=>el.setCustomValidity(+el.value>255 ? '范围 0–255' : ''));
+      if (channels.every(el=>el.validity.valid)) return paint(encode(channels.map(el=>+el.value)),'rgb');
+    }
+    save.disabled = true;
+    find('small').hidden = false;
+  };
+  for (const el of [hue,plane]) {
+    el.onpointerdown = e => { el.setPointerCapture(e.pointerId); el.onpointermove(e); };
+    el.onpointermove = e => {
+      if (!el.hasPointerCapture(e.pointerId)) return;
+      const rect = el.getBoundingClientRect(), clamp = n => Math.max(0,Math.min(1,n));
+      const x = clamp((e.clientX-rect.left)/rect.width);
+      if (el===hue) h=1-x;
+      else { s=x; v=1-clamp((e.clientY-rect.top)/rect.height); }
+      paint(encode([5,3,1].map(n=>{const k=(n+6*h)%6;return 255*v*(1-s*clamp(Math.min(k,4-k)));})),'drag');
+    };
+  }
+  find('button').onclick = async () => {
+    if (!window.EyeDropper) return native.click();
+    try {
+      const result = await new EyeDropper().open();
+      if (hex.isConnected && !root.closest('[hidden]')) paint(result.sRGBHex);
+    } catch (error) { if (error.name !== 'AbortError') showToast('浏览器无法打开屏幕吸管'); }
+  };
+  paint(initial);
 }
 function settingRow(title, desc, controls, cls = '') {
   return `<div class="setting ${cls}"><div class="setting-label"><div class="s-title">${title}</div>${desc ? `<div class="s-desc">${desc}</div>` : ''}</div><div class="controls">${controls}</div></div>`;
@@ -2043,6 +2147,7 @@ function isDirty(key, cfg) {
   return Object.keys(base).some(k => JSON.stringify(cfg[k]) !== JSON.stringify(base[k]));
 }
 function badgeTextColor(hex) {
+  if (parent.usesWhiteInk(hex)) return '#fff';
   const c = String(hex || '#4f6fed').replace('#', '');
   const r = parseInt(c.slice(0, 2), 16), g = parseInt(c.slice(2, 4), 16), b = parseInt(c.slice(4, 6), 16);
   return (0.299 * r + 0.587 * g + 0.114 * b) > 168 ? '#1c1f24' : '#ffffff';
@@ -2187,12 +2292,13 @@ function rerenderGroup(keepPaging = false) {
 }
 
 function priorityChips(key, cfg) {
-  const opts = key === 'running' ? ['unread'] : key === 'unread' ? ['running'] : ['running', 'unread'];
+  const opts = ['running', 'unread', 'input'];
+  const names = { running: '运行中优先', unread: '未读优先', input: '正在输入优先' };
   const canDrag = opts.length > 1;
   const order = union(cfg.priority.filter(k => opts.includes(k)), opts);
   return order.map(k => {
     const on = cfg.priority.includes(k);
-    const name = k === 'running' ? '运行中优先' : '未读优先';
+    const name = names[k];
     return `<div class="chip ${on ? 'on' : ''} ${canDrag ? 'draggable' : ''}" ${canDrag ? 'draggable="true" tabindex="0" data-drag="priority"' : ''} data-key="${k}" ${canDrag ? 'title="拖动调整顺序，或聚焦后按 Alt + ←/→"' : ''}>
       ${canDrag ? '<span class="grip">⠿</span>' : ''}
       <button type="button" class="chip-check" data-act="toggle-priority" data-key="${k}" aria-pressed="${on}"><span class="tick">${TICK}</span>${name}</button>
@@ -2202,24 +2308,23 @@ function priorityChips(key, cfg) {
 
 /* ---------- 分组标题 / 项目行：行内汇总（所有分组都可配置） ---------- */
 function projectUnreadCount() { return SESSIONS.filter(s => s.unread && s.p).length; }
-function tintRgba(hex, alpha) {
-  const c = String(hex || '#f59e0b').replace('#', '');
-  if (!/^[0-9a-f]{6}$/i.test(c)) return `rgba(245,158,11,${alpha})`;
-  const n = parseInt(c, 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
-}
 function summaryAccessory(kind) {
   return kind === 'header-summary'
     ? { orderField: 'headerSummary', shownField: 'headerSummaryShown', partsField: 'headerSummaryParts', colorsField: 'headerSummaryDotColors' }
     : { orderField: 'projectSummary', shownField: 'projectSummaryShown', partsField: 'projectSummaryParts', colorsField: 'projectSummaryDotColors' };
 }
 const SUMMARY_PART_KEYS = ['dot', 'number', 'text'];
-const SUMMARY_PART_LABELS = { dot: '圆点', number: '数量', text: 'Aa' };
-const SUMMARY_STATUS_COLORS = { running: '#06b6d4', unread: '#f59e0b', pending: '#f97316', error: '#ef4444' };
-const SUMMARY_STATUS_TIPS = { running: '⟳', unread: '●', pending: '◉', error: '⊗' };
+const SUMMARY_PART_LABELS = { dot: '图标', number: '数量', text: 'Aa' };
+const SUMMARY_STATUS_COLORS = { ...DEFAULTS.headerSummaryDotColors, projects: '#009c99', sessions: '#3067eb' };
+const SUMMARY_ICONS = {
+  projects: '<path stroke-width="1.8" d="M12 2L22 7.5L12 13L2 7.5Z M2 12L12 17.5L22 12 M2 16.5L12 22L22 16.5"/>',
+  sessions: `<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M5 17Q2 14.6 2 11C2 6 6.4 2.5 12 2.5S22 6 22 11S17.6 19.5 12 19.5Q10 19.5 8 19L3 21Z${[7.5,12,16.5].map(x=>` M${x-1.35} 11a1.35 1.35 0 1 0 2.7 0a1.35 1.35 0 1 0-2.7 0`).join('')}"/>`,
+  unread: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M2 7Q2 5 5 5H13Q13 8 15 9.5L12 12L2 5.8Z M2 8.5L11 14.2Q12 15 13 14.2L17 11Q20 12 22 10V17Q22 20 19 20H5Q2 20 2 17Z"/><circle cx="19" cy="5" r="3.5" stroke="none" fill="currentColor"/>'
+};
 function summaryStatusIcon(k, color) {
-  if (k === 'running') return `<span class="rsum-run" style="color:${color}" title="运行中"></span>`;
-  if (k === 'unread') return `<span class="rsum-dot" style="background:${color};box-shadow:0 0 0 2px ${tintRgba(color, .14)}"></span>`;
+  if (k === 'running') return `<svg class="rsum-run" style="color:${color}" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>运行中</title><path d="M11.5 7.5a5 5 0 1 1-1.4-4.6L11.5 4.5 M11.5 1.5v3h-3"/></svg>`;
+  if (SUMMARY_ICONS[k]) return `<span class="rsum-ico" style="color:${color}" title="${SUMMARY_ITEMS[k].label}"><svg viewBox="0 0 24 24" aria-hidden="true">${SUMMARY_ICONS[k]}</svg></span>`;
+  if (k === 'input') return `<span class="rsum-ico" style="color:${color}" title="正在输入"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS.pencil}</svg></span>`;
   return `<span class="rsum-ico" style="color:${color}" title="${k === 'pending' ? '待处理' : '错误'}"><svg viewBox="0 0 24 24" aria-hidden="true">${k === 'pending' ? ICONS.bell : ICONS.error}</svg></span>`;
 }
 function summaryPillHtml(kind, cfg, counts) {
@@ -2238,9 +2343,9 @@ function summaryPillHtml(kind, cfg, counts) {
       for (const p of pOrder) {
         if (!enabled.includes(p)) continue;
         if (p === 'dot') {
-          const color = colors[k] || SUMMARY_STATUS_COLORS[k] || '#2563eb';
+          const color = colors[k] || SUMMARY_STATUS_COLORS[k] || '#3b82f6';
           inner += summaryStatusIcon(k, color);
-          tip.push(SUMMARY_STATUS_TIPS[k] || '●');
+          if (!enabled.includes('text')) tip.push(meta.label);
           hasPart = true;
         } else if (p === 'number') {
           inner += `<span class="rsum-num">${count}</span>`;
@@ -2251,12 +2356,14 @@ function summaryPillHtml(kind, cfg, counts) {
         }
       }
       if (!hasPart) continue;
-      out.push(`<span class="rsum-item ${k}" style="--unread:${esc(colors.unread || '#347fea')}">${inner}</span>`);
+      out.push(`<span class="rsum-item ${k}" style="--unread:${esc(colors.unread || SUMMARY_STATUS_COLORS.unread)}">${inner}</span>`);
       desc.push(tip.join(' '));
     } else {
-      const parts=partsMap[k]||['number','text'];
+      const parts=partsMap[k]||SUMMARY_PART_KEYS;
       if(!parts.length)continue;
-      const inner=parts.map(p=>`<span class="rsum-${p==='number'?'num':'label'}" style="color:${esc(colors[k]||'#737984')}">${p==='number'?count:meta.label}</span>`).join('');
+      const color=esc(colors[k]||SUMMARY_STATUS_COLORS[k]);
+      const ink=parts.includes('dot')?'#737984':color;
+      const inner=parts.map(p=>p==='dot'?summaryStatusIcon(k,color):`<span class="rsum-${p==='number'?'num':'label'}" style="color:${ink}">${p==='number'?count:meta.label}</span>`).join('');
       out.push(`<span class="rsum-item plain">${inner}</span>`);
       desc.push(`${count} ${meta.label}`);
     }
@@ -2264,9 +2371,7 @@ function summaryPillHtml(kind, cfg, counts) {
   if (!out.length) return '';
   return `<span class="rsum-pill" title="${esc(desc.join(' · '))}">${out.join('')}</span>`;
 }
-/* 「分组标题 · 汇总」/「项目行 · 汇总」：
-   显示顺序 = 可拖动 + 可勾选的 chip；状态条目 = 图标（运行中/待处理/错误）/ 圆点（未读）、数量、Aa 可拖动 chip + 颜色；
-   项目和会话可调整数量、文字和颜色。 */
+/* 分组标题与项目行的各项汇总均可独立调整图标、数量、文字和颜色。 */
 function summaryConfigBlock(kind, cfg, keys, prefix) {
   const f = summaryAccessory(kind);
   const order = union((cfg[f.orderField] || []).filter(k => keys.includes(k)), keys);
@@ -2281,23 +2386,21 @@ function summaryConfigBlock(kind, cfg, keys, prefix) {
   let html = settingRow(`${prefix} · 显示顺序`, '拖动调整顺序，点击勾选是否显示；修改后立即反映到标题旁的行内汇总。', `<div class="chips">${orderChips}</div>`);
   for (const k of order) {
     const meta = SUMMARY_ITEMS[k];
-    const plain=meta.kind==='plain';
     const on = shown[k] !== false;
-    const enabled = partsMap[k] || [], pOrder = union(enabled, plain?['number','text']:SUMMARY_PART_KEYS);
+    const enabled = partsMap[k] || [], pOrder = union(enabled, SUMMARY_PART_KEYS);
     const chips = pOrder.map(p => {
       const pOn = enabled.includes(p);
-      const iconPart = k !== 'unread';
-      const tip = p === 'text' ? `显示或隐藏「${meta.label}」文字` : p === 'dot' ? (iconPart ? `显示${meta.label}图标` : '显示圆点') : '显示数量';
-      const partLabel = p === 'dot' && iconPart ? '图标' : SUMMARY_PART_LABELS[p];
+      const tip = p === 'text' ? `显示或隐藏「${meta.label}」文字` : p === 'dot' ? `显示${meta.label}图标` : '显示数量';
+      const partLabel = SUMMARY_PART_LABELS[p];
       return `<div class="chip ${pOn ? 'on' : ''} draggable" draggable="true" tabindex="0" data-drag="summary-part" data-field="${kind}:${k}" data-kind="${kind}" data-item="${k}" data-key="${p}" title="拖动调整顺序，或聚焦后按 Alt + ←/→">
         <span class="grip">⠿</span>
         <button type="button" class="chip-check" data-act="toggle-summary-part" data-kind="${kind}" data-item="${k}" data-part="${p}" aria-pressed="${pOn}" title="${tip}"><span class="tick">${TICK}</span>${p === 'text' ? '<span class="aa-text">Aa</span>' : partLabel}</button>
       </div>`;
     }).join('');
-    const markerName = plain?'':k === 'unread' ? '圆点' : '图标';
-    const controls = `<div class="item-config"><div class="chips">${chips}</div>${swatch(`${f.colorsField}.${k}`, colors[k] || SUMMARY_STATUS_COLORS[k] || '#2563eb', meta.label + markerName + '颜色')}</div>`;
-    const desc = on ? `${markerName}、数量、Aa 文案可分别勾选，拖动调整先后；色块设置${markerName}颜色，未读数量与文字跟随圆点颜色。` : '当前未勾选显示；在「显示顺序」里勾选后按这里的配置显示。';
-    html += settingRow(`${prefix} · ${meta.label}`, plain?'数量和文字可分别勾选、排序，点击色块调整颜色。':desc, controls, on ? 'item-on' : 'item-off');
+    const markerName = '图标';
+    const controls = `<div class="item-config"><div class="chips">${chips}</div>${swatch(`${f.colorsField}.${k}`, colors[k] || SUMMARY_STATUS_COLORS[k] || '#3b82f6', meta.label + markerName + '颜色')}</div>`;
+    const desc = on ? '图标、数量和文字可分别勾选，拖动调整顺序，点击色块改色。' : '当前未勾选显示；在「显示顺序」里勾选后按这里的配置显示。';
+    html += settingRow(`${prefix} · ${meta.label}`, desc, controls, on ? 'item-on' : 'item-off');
   }
   return html;
 }
@@ -2307,10 +2410,10 @@ function headerSummaryHint(key, c) {
       : key === 'projects' ? '项目数按当前显示的项目统计，默认隐藏没有会话的项目。'
         : key === 'recent' ? '只统计项目内的会话；项目数按涉及的不重复项目计算。'
           : '只统计未关联项目的会话。';
-  return key==='running'?base:base + '「待处理」= 需要授权、回答问题或人工交互的会话；「错误」= 运行失败的会话。';
+  return key==='running'?base:base + '「待处理」= 需要授权、回答问题或人工交互的会话；「错误」= 运行失败的会话；「正在输入」= 输入框中有未发送的内容。';
 }
 function headerPreviewNote(key, c) {
-  const extra = `待处理 ${c.pending}、错误 ${c.error}`;
+  const extra = `待处理 ${c.pending}、错误 ${c.error}、正在输入 ${c.input}`;
   if (key === 'running') return `${c.running} 个会话正在运行，涉及 ${c.projects} 个项目`;
   if (key === 'unread') return `${c.unread} 个未读会话，涉及 ${c.projects} 个项目；${extra}`;
   if (key === 'projects') return `${c.projects} 个项目 · ${c.sessions} 条会话 · 其中 ${c.running} 条运行中；${extra}`;
@@ -2359,8 +2462,8 @@ function pageSizeControl(c) {
 }
 function pageSizeRow(key, cfg) {
   const desc = key === 'projects'
-    ? '「项目」里每个项目的会话列表先显示这么多条；还有更多时，列表底部显示条数和「更多 / 全部」。'
-    : '本组列表先显示这么多条；还有更多时，列表底部显示条数和「更多 / 全部」。';
+    ? '「项目」里每个项目的会话列表先显示这么多条；还有更多时，列表底部显示条数和「更多 / 全部」，展开后多出「更少」。'
+    : '本组列表先显示这么多条；还有更多时，列表底部显示条数和「更多 / 全部」，展开后多出「更少」。';
   return settingRow('最多显示', desc, pageSizeControl(cfg));
 }
 
@@ -2368,7 +2471,7 @@ function pageSizeRow(key, cfg) {
 
 function sessionIcons(key,c,x){
   const field=key==='projects'?'projectSummary':'headerSummary';
-  return c[field].filter(k=>c.sessionStatuses.includes(k)&&(k==='running'?x.busy:x[k]))
+  return c[field].filter(k=>c.sessionStatuses.includes(k)&&(k==='running'?x.busy:k==='input'?!!x.input:x[k]))
     .map(k=>`<span style="display:inline-flex" title="${SUMMARY_ITEMS[k].label}">${summaryStatusIcon(k,c[field+'DotColors'][k])}</span>`).join('');
 }
 function pageRowHtml(key,x,c=state.config[key]){
@@ -2380,11 +2483,14 @@ function pageRowHtml(key,x,c=state.config[key]){
 function loadRowHtml(group, scopeId, shownN, totalN, pageSize, extra) {
   const remaining = Math.max(0, totalN - shownN);
   const attrs = `data-group="${group}"${scopeId ? ` data-id="${scopeId}"` : ''}`;
+  const less = shownN > pageSize
+    ? `<button type="button" class="load-btn" data-act="page-less" ${attrs} data-shown="${shownN}" data-page="${pageSize}" title="少显示一页 ${Math.min(pageSize, shownN - pageSize)} 条">更少</button>`
+    : '';
   if (remaining > 0) {
-    return `<div class="load-row"><span class="load-info">已显示 ${shownN} / ${totalN} 条</span><span class="load-actions"><button type="button" class="load-btn" data-act="page-next" ${attrs} title="再加载下一页 ${Math.min(pageSize, remaining)} 条">更多</button><button type="button" class="load-btn" data-act="page-all" ${attrs} title="一次加载全部剩余 ${remaining} 条">全部</button></span></div>`;
+    return `<div class="load-row"><span class="load-info">已显示 ${shownN} / ${totalN} 条</span><span class="load-actions">${less}<button type="button" class="load-btn" data-act="page-next" ${attrs} title="再加载下一页 ${Math.min(pageSize, remaining)} 条">更多</button><button type="button" class="load-btn" data-act="page-all" ${attrs} title="一次加载全部剩余 ${remaining} 条">全部</button></span></div>`;
   }
   if (extra > 0) {
-    return `<div class="load-row done"><span class="load-info">已全部显示（${totalN} 条）</span><span class="load-actions"><button type="button" class="load-btn" data-act="page-reset" ${attrs} title="收起，回到第一页">回到首屏</button></span></div>`;
+    return `<div class="load-row done"><span class="load-info">已全部显示（${totalN} 条）</span><span class="load-actions">${less}<button type="button" class="load-btn" data-act="page-reset" ${attrs} title="收起，回到第一页">回到首屏</button></span></div>`;
   }
   return '';
 }
@@ -2407,7 +2513,7 @@ function paginationPreview(key, cfg) {
         ${g.filtered.length ? `<div class="pp-list">${g.shown.map(x => pageRowHtml('projects', x)).join('')}${loadRowHtml('projects', g.p.id, g.shown.length, g.filtered.length, pageSize, g.extra)}</div>` : `<div class="pp-empty">${g.raw.length ? '没有符合时间条件的会话' : '暂无会话'}</div>`}
         ${g.hidden > 0 ? `<div class="pp-note">另有 ${g.hidden} 条被时间筛选隐藏，仍可搜索。</div>` : ''}
       </div>`).join('')}</div>
-      <div class="pv-note">条数后点击「更多」加载下一页，或点击「全部」显示剩余会话。全部显示后可回到首屏。</div>
+      <div class="pv-note">条数后点击「更多」加载下一页；展开后点击「更少」每次收起一页；「全部」显示剩余会话，全部显示后可继续「更少」或回到首屏。</div>
     </div>`;
   }
   const raw = baseRows(key);
@@ -2434,8 +2540,10 @@ function rangeBlock(key, cfg) {
 
 
 function sessionRowPreview(key,c){
-  const rows=[{busy:true,pending:true},{unread:true,error:true},{}].map((x,i)=>pageRowHtml(key,{
-    ...x,title:['检查项目配置','整理会话记录','更新说明文档'][i],
+  const samples=key==='running'?[{busy:true,pending:true},{unread:true,error:true},{}]:[{busy:true,pending:true},{unread:true,error:true},{input:true},{}];
+  const titles=key==='running'?['检查项目配置','整理会话记录','更新说明文档']:['检查项目配置','整理会话记录','撰写中的提问','更新说明文档'];
+  const rows=samples.map((x,i)=>pageRowHtml(key,{
+    ...x,title:titles[i],
     busy:x.busy||key==='running',unread:x.unread||key==='unread',
     started:m(3),lastDuration:31000+i*9000,created:d(6),updated:Date.now()-3000
   },c));
@@ -2468,7 +2576,7 @@ function sessionBlock(key,c){
 }
 
 function projectItemBlock(cfg) {
-  const demo = [{running:1,pending:2,sessions:6,unread:3},{sessions:5,error:2,unread:2},{}];
+  const demo = [{running:1,pending:2,sessions:6,unread:3,input:1},{sessions:5,error:2,unread:2,input:2},{}];
   const rows = demo.filter(x=>cfg.showEmptyProjects||x.sessions).map((counts,i) => {
     const p={...PROJECTS[i],id:'sample-'+i,name:['opencode-plugins','示例项目','空项目'][i]};
     const pill = summaryPillHtml('project-summary', cfg, counts);
@@ -2582,12 +2690,8 @@ function renderIconModal() {
       <div class="shape-grid">${shapeBtns}</div>
     </div>
     <div class="ie-section">
-      <div class="ie-label"><span>颜色</span><span>预设色板、取色器或 HEX</span></div>
-      <div class="ie-color-row">
-        <label class="ie-picker" style="background:${dft.color}" title="打开取色器"><input type="color" data-act="icon-draft-picker" value="${dft.color}" aria-label="取色器"></label>
-        <input class="hex-input ${dft.err ? 'invalid' : ''}" id="iconHexInput" data-act="icon-hex" value="${dft.color}" maxlength="7" spellcheck="false" aria-label="六位 HEX 色值" autocomplete="off">
-        <span style="font-size:11.5px;color:#8a919c">例如 #895525</span>
-      </div>
+      <div class="ie-label"><span>颜色</span><span>预设色板、取色器、HEX 或 RGB</span></div>
+      <div class="color-panel"></div>
       <div class="ie-error" id="iconHexError">${esc(dft.err)}</div>
       <div class="palette">${paletteBtns}</div>
     </div>
@@ -2598,6 +2702,12 @@ function renderIconModal() {
         <button type="button" class="btn primary" data-act="icon-save">保存</button>
       </div>
     </div>`;
+  colorPanel($('#iconModal .color-panel'), dft.color, color => {
+    dft.color = color;
+    $('#iconModal .ie-top').firstElementChild.outerHTML = projectBadge(p, {large:true,override:dft});
+    $('#iconModal .ie-name small').textContent = shapeText + ' · ' + color.toUpperCase();
+    $$('#iconModal .palette button').forEach(b=>b.classList.toggle('active',b.dataset.value===color));
+  }, $('#iconModal [data-act="icon-save"]'));
 }
 /* ============================================================
    会话导航页签（保持现有功能）
@@ -2646,6 +2756,7 @@ function showModal(id) {
 function closeModal() {
   $$('.modal-layer').forEach(m => { m.hidden = true; });
   activeModal = null;
+  saveColor = null;
   state.iconDraft = null;
 }
 function showToast(text, undoFn) {
@@ -2689,6 +2800,19 @@ document.addEventListener('click', e => {
   const cfg = groupKey ? state.config[groupKey] : null;
 
   switch (act) {
+    case 'edit-color': {
+      const [field,key] = actEl.dataset.field.split('.');
+      let draft = actEl.value;
+      colorPanel($('#colorModal .color-panel'), draft, color => { draft=color; }, $('#colorModal [data-act="color-save"]'));
+      saveColor = () => { cfg[field] = {...cfg[field], [key]:draft}; rerenderGroup(); };
+      showModal('colorModal');
+      break;
+    }
+    case 'color-save': {
+      if (saveColor) saveColor();
+      closeModal();
+      break;
+    }
     case 'sidebar-toggle': {
       state.sidebarOpen = !state.sidebarOpen;
       renderSidebarBlock();
@@ -2752,6 +2876,17 @@ document.addEventListener('click', e => {
       const id = actEl.dataset.id;
       if (groupKey === 'projects' && id) state.pageExtra.projectsBy[id] = 99999;
       else if (groupKey) state.pageExtra[groupKey] = 99999;
+      rerenderGroup(true);
+      break;
+    }
+    case 'page-less': {
+      if (!cfg) break;
+      const size = Math.max(1, Number(actEl.dataset.page) || Number(cfg.maxRows) || 5);
+      const shown = Number(actEl.dataset.shown) || 0;
+      const next = Math.max(0, Math.max(size, shown - size) - size);
+      const id = actEl.dataset.id;
+      if (groupKey === 'projects' && id) state.pageExtra.projectsBy[id] = next;
+      else if (groupKey) state.pageExtra[groupKey] = next;
       rerenderGroup(true);
       break;
     }
@@ -2902,19 +3037,6 @@ document.addEventListener('change', e => {
   const cfg = groupKey ? state.config[groupKey] : null;
 
   switch (act) {
-    case 'set-color': {
-      if (!cfg) break;
-      const field = actEl.dataset.field;
-      if (/^#[0-9a-f]{6}$/i.test(actEl.value)) {
-        const val = actEl.value.toLowerCase(), parts = field.split('.');
-        if (parts.length === 2) {
-          if (!cfg[parts[0]]) cfg[parts[0]] = {};
-          cfg[parts[0]][parts[1]] = val;
-        } else cfg[field] = val;
-        rerenderGroup();
-      }
-      break;
-    }
     case 'sort': {
       parent.clearOrder(groupOf(actEl));
       if (!cfg) break;
@@ -2977,26 +3099,6 @@ document.addEventListener('change', e => {
       const p = PROJECTS.find(x => x.id === actEl.dataset.id);
       if (p) p.rule = +actEl.value;
       renderIconList();
-      break;
-    }
-    case 'icon-draft-picker': {
-      if (state.iconDraft) { state.iconDraft.color = actEl.value.toLowerCase(); state.iconDraft.err = ''; renderIconModal(); }
-      break;
-    }
-    case 'icon-hex': {
-      if (!state.iconDraft) break;
-      const v = String(actEl.value || '').trim();
-      const hex = v.startsWith('#') ? v : '#' + v;
-      if (/^#[0-9a-f]{6}$/i.test(hex)) {
-        state.iconDraft.color = hex.toLowerCase();
-        state.iconDraft.err = '';
-        renderIconModal();
-      } else {
-        state.iconDraft.err = '请输入六位色值，例如 #895525';
-        const err = $('#iconHexError');
-        if (err) err.textContent = state.iconDraft.err;
-        actEl.classList.add('invalid');
-      }
       break;
     }
     default: break;
@@ -3091,7 +3193,7 @@ function applyDrop(source, target) {
       const grp = source.group || groupOf(source.el) || '';
       const cfg = state.config[grp];
       if (!cfg) break;
-      const opts = ['running', 'unread'];
+      const opts = ['running', 'unread', 'input'];
       const order = union(cfg.priority.filter(k => opts.includes(k)), opts);
       const next = reorderTo(order, from, to);
       cfg.priority = next.filter(k => cfg.priority.includes(k));
@@ -3139,7 +3241,7 @@ function applyDrop(source, target) {
       const f = summaryAccessory(source.kind);
       if (!cfg[f.partsField]) cfg[f.partsField] = {};
       const cur = (cfg[f.partsField][source.item] || ['dot', 'number', 'text']).slice();
-      const order = union(cur, SUMMARY_ITEMS[source.item].kind==='plain'?['number','text']:SUMMARY_PART_KEYS);
+      const order = union(cur, SUMMARY_PART_KEYS);
       const next = reorderTo(order, from, to);
       cfg[f.partsField][source.item] = next.filter(k => cur.includes(k));
       rerenderGroup();
@@ -3154,7 +3256,7 @@ document.addEventListener('keydown', e => {
     if (activeModal) { closeModal(); return; } parent.backToApp();
   }
   // Enter 提交数字输入
-  if (e.key === 'Enter' && e.target && e.target.matches && e.target.matches('input[data-act="range-number"], input[data-act="relative-days"], input[data-act="nav-number"], input#iconHexInput')) {
+  if (e.key === 'Enter' && e.target && e.target.matches && e.target.matches('input[data-act="range-number"], input[data-act="relative-days"], input[data-act="nav-number"], .color-fields input')) {
     e.preventDefault();
     e.target.blur();
     return;

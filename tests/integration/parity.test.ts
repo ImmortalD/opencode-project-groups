@@ -135,7 +135,7 @@ test('状态组标题仅提供相关配置，未读组同时收录待处理和�
     const page = () => a.render('groups')
     for (const [i, key, keys] of [
         [1, 'running', ['running', 'projects']],
-        [2, 'unread', ['unread', 'pending', 'error', 'projects']],
+        [2, 'unread', ['unread', 'pending', 'error', 'input', 'projects']],
     ]) {
         required(page().find((n) => n.key === 'section-' + i)).onPress()
         const prefix = 'grip-' + key + '-headerSummary-'
@@ -194,7 +194,7 @@ test('空项目默认隐藏，开关同步项目行、总数和预览，恢复�
     required(page().find((n) => n.text === '撤销')).onPress()
     check(true)
 })
-test('五组显示顺序每项都有设置，项目和会话支持数量、文字和颜色', async () => {
+test('五组汇总均支持图标、数量、文字和颜色', async () => {
     const a = fixture()
     await a.ready
     const page = () => a.render('groups')
@@ -213,7 +213,7 @@ test('五组显示顺序每项都有设置，项目和会话支持数量、文�
                 assert.ok(get('color-' + prefix + k), prefix + k)
                 assert.ok(get('grip-' + prefix + k + '-number'))
                 assert.ok(get('grip-' + prefix + k + '-text'))
-                assert.equal(!!get('grip-' + prefix + k + '-dot'), !['projects', 'sessions'].includes(k))
+                assert.ok(get('grip-' + prefix + k + '-dot'))
             }
         }
         if (key === 'projects') {
@@ -228,10 +228,28 @@ test('五组显示顺序每项都有设置，项目和会话支持数量、文�
                     (n) => n?.key === 'inline-summary',
                 ),
             )
-            assert.ok(stats.children.some((n) => n.children?.some((x) => x.text === '1' && x.color === '#123456')))
+            assert.ok(stats.children.some((n) => n.children?.some((x) => x.text === '1' && x.color === '#737984')))
+            assert.ok(stats.children.some((n) => n.children[0].shapes?.[0].stroke === '#123456'))
+            required(get('grip-projects-headerSummary-projects-dot')).children[0].children[1].onChange({ checked: false })
+            assert.deepEqual(a.prefs().config.projects.headerSummaryParts.projects, ['number'])
+            assert.ok(a.prefs().config.projects.projectSummaryParts.sessions.includes('dot'))
         }
         required(get(section)).onPress()
     }
+})
+test('项目行拖动已勾选的部件时保持隐藏项关闭，恢复勾选后按当前顺序显示', async () => {
+    const app = fixture()
+    await app.ready
+    const control = (key: string) => required(app.render('groups').find((node) => node.key === key))
+    control('section-3').onPress()
+    const grip = (part: string) => control('grip-projects-projectSummary-unread-' + part)
+    const setText = (checked: boolean) => grip('text').children[0].children[1].onChange({ checked })
+    setText(false)
+    grip('number').onDrag({ phase: 'up', dx: -75, width: 65 })
+    assert.deepEqual(app.prefs().config.projects.projectSummaryParts.unread, ['number', 'dot'])
+    setText(true)
+    assert.deepEqual(app.prefs().config.projects.projectSummaryParts.unread, ['number', 'dot', 'text'])
+    assert.deepEqual(app.prefs().config.projects.headerSummaryParts.unread, ['dot', 'number', 'text'])
 })
 test('项目行隐藏待处理部件不会更改分组标题', async () => {
     const app = fixture()
@@ -295,6 +313,56 @@ test('恢复仅拖动过的分组后回到首屏', async () => {
     required(app.render('groups').find((x) => x.text === '恢复默认')).onPress()
     assert.ok(app.render().some((x) => x.text === '已显示 5 / 7 条'))
 })
+test('分页行先更多再更少，全部后也能逐步收起', async () => {
+    const a = fixture({
+        beforeInit(s) {
+            const read = s.Server.RequestAsync
+            s.Server.RequestAsync = async (m: string, p: string, ...args: unknown[]) =>
+                p.startsWith('/api/session?')
+                    ? {
+                          ok: true,
+                          json: {
+                              data: Array.from({ length: 13 }, (_, i) => ({
+                                  id: String(i),
+                                  title: '会话 ' + i,
+                                  time: { updated: i },
+                              })),
+                          },
+                      }
+                    : read(m, p, ...args)
+        },
+    })
+    await a.ready
+    const press = (label: string) => required(a.render().find((x) => x.label === label)).onPress()
+    const has = (text: string) => a.render().some((x) => x.text === text)
+    const hasLess = () => a.render().some((x) => x.label === '更少')
+    assert.ok(has('已显示 5 / 13 条'))
+    assert.equal(hasLess(), false, '第一页不显示更少')
+    press('更多')
+    assert.ok(has('已显示 10 / 13 条'))
+    assert.equal(hasLess(), true)
+    press('更少')
+    assert.ok(has('已显示 5 / 13 条'))
+    assert.equal(hasLess(), false)
+    press('更多')
+    press('更多')
+    assert.ok(has('已全部显示（13 条）'))
+    assert.equal(hasLess(), true)
+    assert.ok(a.render().some((x) => x.label === '回到首屏'))
+    press('更少')
+    assert.ok(has('已显示 8 / 13 条'))
+    press('更少')
+    assert.ok(has('已显示 5 / 13 条'))
+    assert.equal(hasLess(), false)
+    press('全部')
+    assert.ok(has('已全部显示（13 条）'))
+    press('更少')
+    assert.ok(has('已显示 8 / 13 条'))
+    press('全部')
+    press('回到首屏')
+    assert.ok(has('已显示 5 / 13 条'))
+    assert.equal(hasLess(), false)
+})
 test('对话新建草稿立即显示在对话列表，关闭标签后消失', async () => {
     let tabs: object[] = []
     const a = fixture({
@@ -354,15 +422,21 @@ test('图标列表显示类型和色值，弹窗 Esc 丢弃草稿，保存才生
     required(page().find((x) => x.kind === 'tabs')).onChange({ value: 'icons' })
     const edit = () => required(page().find((x) => x.text === '编辑图标')).onPress()
     assert.ok(page().some((x) => /首字母.*#[0-9a-f]{6}/i.test(x.text)))
+    const badge = () => required(page().find((x) => x.w === 18 && x.h === 18 && x.radius === 5 && x.fill))
+    assert.ok(['#29b765', '#f47c30', '#3059df', '#edb536', '#08a4be', '#7344e0', '#e6469c'].includes(String(badge().fill)))
+    assert.equal(badge().children[0].color, '#ffffff')
+    assert.equal(badge().children[0].size, 12)
     edit()
     required(a.dialog().find((x) => x.kind === 'field')).editor.SetText('#abcdef')
     a.dismiss()
     edit()
     const hex = required(a.dialog().find((x) => x.kind === 'field')).editor
-    assert.notEqual(hex.Text(), '#abcdef')
-    hex.SetText('#abcdef')
+    assert.notEqual(hex.Text(), 'abcdef')
+    hex.SetText('abcdef')
     required(a.dialog().find((x) => x.text === '保存')).onPress()
     assert.equal(a.prefs().icons['local:project:p'].color, '#abcdef')
+    assert.equal(badge().fill, '#abcdef')
+    assert.equal(badge().children[0].color, '#111111')
 })
 test('原生标签页打开清除手动未读，保留置顶', async () => {
     const a = fixture({ seed: { flags: { 'local:a': { unread: true, pin: true, idle: 0 } } } })
@@ -428,10 +502,12 @@ test('会话状态在标题前并排显示，项目内使用项目行顺序和�
         ['待处理', '未读', '运行中'],
     )
     assert.equal(states[0].children[0].shapes[0].stroke, '#123456')
-    assert.equal(states[1].children[0].fill, '#654321')
+    assert.equal(states[1].children[0].shapes[0].fill, '#654321')
+    assert.equal(states[1].children[0].shapes[1].fill, '#654321')
     assert.equal(states[2].children[0].color, '#abcdef')
     const nodes = row(project)
-    assert.ok(nodes.findIndex((n) => n.text === 'Demo') > nodes.findIndex((n) => n.spin))
+    const ring = nodes.findIndex((n) => n.key === 'session-status-running')
+    assert.ok(ring >= 0 && nodes.findIndex((n) => n.text === 'Demo') > ring)
     assert.equal(icons('recent-local:a')[0].children[0].color, '#456789')
     assert.deepEqual(
         icons('unread-local:a').map((n) => n.help),
@@ -491,7 +567,7 @@ test('全词搜索保留正则起始锚点', () => {
     )
 })
 test('快捷菜单显示实际优先顺序', async () => {
-    const a = fixture({ seed: { config: { recent: { priority: ['unread', 'running'] } } } })
+    const a = fixture({ seed: { config: { recent: { priority: ['input', 'unread', 'running'] } } } })
     await a.ready
     let items: MenuItem[] = []
     a.services.Menu = {
@@ -500,7 +576,9 @@ test('快捷菜单显示实际优先顺序', async () => {
         },
     }
     await required(a.render().find((x) => x.key === 'options-recent')).onPress()
-    assert.equal(required(items.find((x) => x.title === '优先排序')).detail, '未读 → 运行中')
+    const priority = required(items.find((x) => x.title === '优先排序'))
+    assert.equal(priority.detail, '正在输入 → 未读 → 运行中')
+    assert.ok(priority.children.some((x: any) => x.title === '正在输入优先' && x.checked === true))
 })
 test('折叠项目新建草稿后展开该项目，保留其他折叠项', async () => {
     const a = fixture({ seed: { folded: ['local:project:p', 'recent'] } })
@@ -578,7 +656,7 @@ test('拖宽后分组和项目行恢复已配置的运行中、未读文字和�
     assert.deepEqual(texts('projects'), ['1 运行中', '1 未读', '1 项目', '1 会话'])
     assert.deepEqual(texts('local:project:p'), ['1 运行中', '1 未读', '1 会话'])
 })
-test('未读圆点和数字紧邻非零统计，无外框，全零时不占位', async () => {
+test('未读信封和数字紧邻非零统计，无外框，全零时不占位', async () => {
     const a = fixture({ seed: { flags: { 'local:a': { unread: true, idle: 0 } } } })
     await a.ready
     const nodes = a.render()
@@ -595,10 +673,16 @@ test('未读圆点和数字紧邻非零统计，无外框，全零时不占位',
         const summary = children[i]
         assert.ok(!summary.fill && !summary.border && !summary.wrap && !summary.radius)
         const [dot, num] = summary.children[0].children
-        assert.equal(dot.fill, '#347fea')
-        assert.equal(num.text, '1')
-        assert.equal(num.color, dot.fill)
-        assert.equal(required(summary.children.at(-1)).children[0].text, '1 会话')
+        assert.equal(dot.shapes[0].fill, '#218732')
+        assert.equal(dot.shapes[1].fill, dot.shapes[0].fill)
+        assert.equal(dot.w, 14)
+        assert.match(num.text, /^1( 未读)?$/)
+        assert.equal(num.color, dot.shapes[0].fill)
+        const [chat, count] = required(summary.children.at(-1)).children
+        assert.equal(chat.shapes[0].fill, '#3067eb')
+        assert.equal(chat.shapes[0].fillRule, 'evenodd')
+        assert.equal(count.color, '#737984')
+        assert.match(count.text, /^1( 会话)?$/)
     }
     required(a.render('groups').find((x) => x.key === 'section-3')).onPress()
     assert.ok(!a.render('groups').some((x) => x.text === '标题汇总已关闭' || x.text === '0 错误'))

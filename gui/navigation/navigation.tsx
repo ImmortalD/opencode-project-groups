@@ -1,8 +1,11 @@
+import { sessionKey } from '../core/keys'
 import { questions, questionHistory, type Question } from './history'
 import { tr } from '../i18n/index'
 import type { Host, Store, LayoutObserver, WindowMetrics } from '../types/types'
-import { legacyMeasure } from './sidebar-measure'
+import { fallbackPosition } from './fallback'
 import { railBounds } from './geometry'
+import { RAIL_SCALES, RAIL_WIDTH } from './constants'
+import { PREVIEW } from '../constants/options'
 
 function registerNavigation(
   ctx: WindowContext,
@@ -16,7 +19,6 @@ function registerNavigation(
     sessions = host.svc('Sessions'),
     server = host.svc('Server')
   const version = ctx.CreateSignal()
-  const RAIL = 72
   const layout = host.svc('Layout')
 
   let hover: number | null = null,
@@ -24,7 +26,7 @@ function registerNavigation(
     timelinePending = false
   const redraw = () => version.Fire()
   const { histories, loading, loadHistory } = questionHistory(server, redraw)
-  const { measureSidebar, isProbing } = legacyMeasure(layout, redraw)
+  const fallback = measure ? null : fallbackPosition(layout, metrics, redraw, changed)
   timeline.Changed.Connect(() => {
     if (timelinePending) return
     timelinePending = true
@@ -65,43 +67,32 @@ function registerNavigation(
     const hostWidth = props.width ?? 0
     const width = hostWidth - side,
       height = props.height ?? (measure ? 0 : 640)
-    const preferredWidth = Math.max(RAIL, Math.ceil(cfg.length * 2.6) + 18)
+    const preferredWidth = Math.max(RAIL_WIDTH, Math.ceil(cfg.length * RAIL_SCALES[0]) + 18)
     const snapshot = measure?.snapshot?.()
     let bounds = snapshot ? railBounds(snapshot, width, height, preferredWidth, cfg.distance) : null
-    if (!bounds && !measure) {
-      const sidebar = measureSidebar(hostWidth, rawSide, s.serverId + ':' + s.id, sideOpen)
-      // Share the measured sidebar content width, independent of the rail gap.
-      if (sidebar != null && sidebar > 0 && metrics.sidebarWidth !== sidebar) {
-        metrics.sidebarWidth = sidebar
-        task.delay(0, () => changed.Fire())
-      }
-      if ((isProbing() && !(sideOpen && sidebar != null)) || hostWidth < 1100) return null
-      const gap = cfg.distance
-      if (sidebar != null) {
-        // SideWidth excludes the 8-point resize handle included in Bounds('sidebar').
-        const left = Math.max(0, Math.round(sidebar + 8 + gap))
-        const editing = host.svc('Composer')?.IsEmpty?.() === false
-        const top = 94,
-          bottom = editing ? Math.max(350, Math.ceil(height * 0.52)) : 150
-        if (left < 0 || left + preferredWidth > width) return null
-        bounds = { left, top, bottom, width: preferredWidth }
-      } else {
-        const gutter = (width - 248 - 952 - 16) / 2
-        const fallback = Math.max(0, 248 + gap)
-        if (!Number.isFinite(gutter) || fallback + preferredWidth > 248 + gutter) return null
-        const editing = host.svc('Composer')?.IsEmpty?.() === false
-        bounds = {
-          left: fallback,
-          width: preferredWidth,
-          top: 94,
-          bottom: editing ? Math.max(350, Math.ceil(height * 0.52)) : 150,
-        }
+    if (!bounds && fallback) {
+      const left = fallback(
+        sessionKey(s.serverId, s.id),
+        hostWidth,
+        rawSide,
+        !!sideOpen,
+        cfg.distance,
+        preferredWidth,
+      )
+      if (left == null) return null
+      // 旧宿主没有输入框矩形，编辑时为多行输入和工具栏预留额外高度。
+      const editing = host.svc('Composer')?.IsEmpty?.() === false
+      bounds = {
+        left,
+        width: preferredWidth,
+        top: 94,
+        bottom: editing ? Math.max(350, Math.ceil(height * 0.52)) : 150,
       }
     }
     if (!bounds) return null
     const { left, top, bottom } = bounds
     const railWidth = bounds.width ?? preferredWidth
-    const barWidth = Math.min(railWidth, Math.ceil(cfg.length * 2.6) + 8)
+    const barWidth = Math.min(railWidth, Math.ceil(cfg.length * RAIL_SCALES[0]) + 8)
     const boxHeight = height - top - bottom
     if (boxHeight < 3 * (cfg.gap + 4)) return null
     const active = timeline.ActiveMessage()
@@ -124,7 +115,7 @@ function registerNavigation(
       cfg.distance,
     ].join(':')
     return view.Memo('rail', key, () => {
-      const hkey = s.serverId + ':' + s.id
+      const hkey = sessionKey(s.serverId, s.id)
       const base = histories.get(hkey)
       if (refreshRoute && !loading.has(hkey)) {
         refreshRoute = false
@@ -173,11 +164,11 @@ function registerNavigation(
         const running = s.busy && i === rows.length - 1
         const distance = Math.abs(i - center)
         // 当前提问及相邻三条按距离逐级放大。
-        const length = Math.min(cfg.length, barWidth / 2.6) * ([2.6, 1.85, 1.4, 1.15][distance] || 1)
+        const length = Math.min(cfg.length, barWidth / RAIL_SCALES[0]) * (RAIL_SCALES[distance] || 1)
         const time = r.timestamp ? host.svc('I18n').Date(r.timestamp, 'dateTime') : ''
         const label = tr('nav.question', { index: i + 1, time })
         const preview = [label, r.question]
-        if (cfg.preview === 'qa') {
+        if (cfg.preview === PREVIEW.ANSWER) {
           if (running) preview.push(tr('nav.responding'))
           else if (r.answer) preview.push(r.answer)
         }
@@ -193,7 +184,7 @@ function registerNavigation(
               h={step}
               justify="center"
               focusable={true}
-              help={cfg.preview === 'off' ? undefined : preview.join('\n')}
+              help={cfg.preview === PREVIEW.OFF ? undefined : preview.join('\n')}
               helpSide="right"
               label={label}
               onHover={(e) => {
@@ -217,8 +208,7 @@ function registerNavigation(
       const page = rows.slice(first, first + capacity).map((r, i) => bar(r, first + i))
       function go(i: number) {
         if (!isCurrent()) return
-        if (!timeline.ScrollToMessage(s.id, rows[i].id, { highlight: true }))
-          host.notify(tr('nav.unavailable'))
+        if (!timeline.ScrollToMessage(s.id, rows[i].id, { highlight: true })) host.notify(tr('nav.unavailable'))
       }
       function arrow(text: string, target: () => number, help: string) {
         return (

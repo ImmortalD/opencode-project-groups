@@ -1,6 +1,8 @@
+import { sessionKey } from '../core/keys'
 import { tr } from '../i18n/index'
 import type { Snapshot, Timing, SessionRow, Project } from '../types/types'
 import { transition } from '../core/status'
+import { connectInput } from './input'
 interface ProjectInfo {
     id: string
     name?: string
@@ -29,7 +31,8 @@ function connect(ctx: WindowContext, invalidate: () => void) {
     const svc: WindowContext['GetService'] = ctx.GetService.bind(ctx)
     const api = svc('Server'),
         sessions = svc('Sessions'),
-        tabs = svc('Tabs')
+        tabs = svc('Tabs'),
+        input = connectInput(ctx, invalidate)
     const current = () => svc('Servers').Current()
     const notify = (title: string) => svc('Toast').Show({ title })
     const empty = (server: string | null): Snapshot => ({ server, projects: [], sessions: [], loading: true })
@@ -44,7 +47,7 @@ function connect(ctx: WindowContext, invalidate: () => void) {
         if (serverId !== state.server || serverId !== current()) return
         const item = type === 'form.created' ? data?.form : data
         const id = item?.sessionID
-        if (!id || removed.has(serverId + ':' + id)) return
+        if (!id || removed.has(sessionKey(serverId, id))) return
         if (type.startsWith('session.execution.')) {
             requests.delete(id)
             outcomes.set(id, { error: type === 'session.execution.failed', generation })
@@ -89,7 +92,7 @@ function connect(ctx: WindowContext, invalidate: () => void) {
         }
     }
     function updateTiming(s: Session, routed: Session | null | undefined, awaitingChange = false) {
-        const key = s.serverId + ':' + s.id
+        const key = sessionKey(s.serverId, s.id)
         const old = live.get(key)
         const active = !!routed && routed.id === s.id && routed.serverId === s.serverId
         const next = transition(old, { busy: s.busy, active }, svc('System').Now())
@@ -97,7 +100,7 @@ function connect(ctx: WindowContext, invalidate: () => void) {
         return next
     }
     function observe(s: Session) {
-        const old = live.get(s.serverId + ':' + s.id)
+        const old = live.get(sessionKey(s.serverId, s.id))
         const changed = old?.busy !== s.busy || !!old?.awaitingChange
         updateTiming(s, sessions.Routed())
         invalidate()
@@ -165,13 +168,13 @@ function connect(ctx: WindowContext, invalidate: () => void) {
                 if (rows.size === before) break
                 cursor = typeof page.cursor?.next === 'string' ? page.cursor.next : ''
             } while (cursor)
-            for (const id of rows.keys()) removed.delete(server + ':' + id)
-            // A response that was already in flight cannot supersede a newer execution event.
+            for (const id of rows.keys()) removed.delete(sessionKey(server, id))
+            // 请求发出后到达的执行事件比本次响应更新，不能被旧结果覆盖。
             for (const [id, event] of outcomes)
                 if (event.generation < token && rows.get(id)?.outcome != null) outcomes.delete(id)
             state = { server, projects, sessions: Array.from(rows.values()), loading: false }
             for (const x of state.sessions) {
-                const k = server + ':' + x.id
+                const k = sessionKey(server, x.id)
                 const previous = live.get(k)
                 if (previous && previous.busy !== x.busy) continue
                 // 上一轮的请求可能在新一轮开始后才返回，不能把计时起点往前移。
@@ -190,7 +193,7 @@ function connect(ctx: WindowContext, invalidate: () => void) {
         const rows = new Map(state.sessions.map((x) => [x.id, x]))
         const active = sessions.Routed()
         for (const s of sessions.List({ server })) {
-            if (s.serverId !== server || s.parentId || removed.has(server + ':' + s.id)) continue
+            if (s.serverId !== server || s.parentId || removed.has(sessionKey(server, s.id))) continue
             const prev = rows.get(s.id)
             if (
                 !prev &&
@@ -200,7 +203,7 @@ function connect(ctx: WindowContext, invalidate: () => void) {
                 !(active?.id === s.id && active.serverId === server)
             )
                 continue
-            let timing = live.get(server + ':' + s.id)
+            let timing = live.get(sessionKey(server, s.id))
             // List 可能先于 Changed 反映新一轮运行；先计时，仍让随后的通知触发列表刷新。
             if (s.busy && timing?.busy === false) timing = updateTiming(s, active, true)
             rows.set(s.id, {
@@ -215,7 +218,9 @@ function connect(ctx: WindowContext, invalidate: () => void) {
         return {
             ...state,
             active: active?.serverId === server ? active.id : null,
-            sessions: Array.from(rows.values(), flags).sort((a, b) => (b.updated || 0) - (a.updated || 0)),
+            sessions: Array.from(rows.values(), flags)
+                .map((x) => ({ ...x, input: input.has(x.serverId, x.id) }))
+                .sort((a, b) => (b.updated || 0) - (a.updated || 0)),
         }
     }
     function open(row: SessionRow) {
@@ -259,9 +264,9 @@ function connect(ctx: WindowContext, invalidate: () => void) {
             requests.delete(key.slice(prefix.length))
             outcomes.delete(key.slice(prefix.length))
         }
-        state.sessions = state.sessions.filter((x) => x.serverId + ':' + x.id !== key)
+        state.sessions = state.sessions.filter((x) => sessionKey(x.serverId, x.id) !== key)
         invalidate()
     }
-    return { snapshot, refresh, current, open, create, createChat, notify, svc, observe, remove }
+    return { snapshot, refresh, current, open, create, createChat, notify, svc, observe, remove, input }
 }
 export { connect }

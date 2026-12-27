@@ -10,26 +10,35 @@ test('色板、色相、RGB 与 HEX 双向同步，取消不写入', async () =>
     const get = (key: string) => a.dialog().find((x) => x.key === key)
     required(page('section-3')).onPress()
     required(page('color-projects-headerSummary-running')).onPress()
-    required(get('picker-hue')).onDrag({ phase: 'down', fx: 2 / 3 })
+    required(get('picker-hue')).onDrag({ phase: 'down', fx: 1 / 3 })
     required(get('picker-sv')).onDrag({ phase: 'down', fx: 1, fy: 0 })
-    assert.equal(required(get('picker-hex')).editor.Text(), '#0000ff')
+    assert.equal(required(get('picker-hex')).editor.Text(), '0000ff')
     required(get('picker-r')).editor.SetText('255')
-    assert.equal(required(get('picker-hex')).editor.Text(), '#ff00ff')
+    assert.equal(required(get('picker-hex')).editor.Text(), 'ff00ff')
     required(get('picker-g')).editor.SetText('256')
     assert.ok(required(get('picker-save')).disabled)
-    required(get('picker-hex')).editor.SetText('#123456')
+    const hex = required(get('picker-hex')).editor
+    hex.SetText('12345')
+    assert.ok(required(get('picker-save')).disabled)
+    hex.SetText('123456')
     assert.equal(required(get('picker-g')).editor.Text(), '52')
     required(get('picker-save')).onPress()
     assert.equal(a.prefs().config.projects.headerSummaryDotColors.running, '#123456')
-    assert.equal(a.prefs().config.projects.projectSummaryDotColors.running, '#06b6d4')
+    assert.equal(a.prefs().config.projects.projectSummaryDotColors.running, '#34c759')
     required(page('color-projects-headerSummary-unread')).onPress()
+    required(get('picker-dropper')).onPress()
+    required(get('sample-#123456')).onPress()
+    assert.equal(hex.Text(), '123456')
+    assert.equal(required(get('picker-b')).editor.Text(), '86')
+    assert.equal(get('sample-#123456'), undefined)
     required(get('picker-hex')).editor.SetText('#ffffff')
+    assert.equal(hex.Text(), 'ffffff')
     a.dismiss()
-    assert.equal(a.prefs().config.projects.headerSummaryDotColors.unread, '#347fea')
+    assert.equal(a.prefs().config.projects.headerSummaryDotColors.unread, '#218732')
 })
-async function setup(confirmed = true, success = true) {
+async function setup(confirmed = true, success = true, flags: Record<string, object> = {}) {
     const a = fixture({
-        seed: { config: { projects: { sort: 4, showEmptyProjects: true } } },
+        seed: { flags, config: { projects: { sort: 4, showEmptyProjects: true } } },
         beforeInit: (s) => {
             const api = s.Server.RequestAsync
             s.Dialog.ConfirmAsync = async () => confirmed
@@ -58,6 +67,20 @@ test('时间排序下可拖动，会话顺序保存为手动', async () => {
     assert.equal(a.prefs().config.projects.sort, 4)
     assert.deepEqual(a.prefs().orders['local:local:project:p'], ['local:b', 'local:a'])
     assert.equal(a.writes.length, 0)
+})
+test('项目内拖动不能跨越置顶边界，跨优先级移动仅清除项目组的优先排序', async () => {
+    const pinned = await setup(true, true, { 'local:a': { pin: true } })
+    await drag(pinned, 42)
+    assert.equal(pinned.prefs().orders, undefined)
+    assert.equal(pinned.writes.length, 0)
+
+    const unread = await setup(true, true, { 'local:a': { unread: true } })
+    await drag(unread, 42)
+    const prefs = unread.prefs()
+    assert.deepEqual(prefs.config.projects.priority, [])
+    assert.deepEqual(prefs.config.recent.priority, ['running', 'unread', 'input'])
+    assert.deepEqual(prefs.orders['local:local:project:p'], ['local:b', 'local:a'])
+    assert.equal(unread.writes.length, 0)
 })
 test('拖到视口边缘请求滚动，取消后不提交', async () => {
     const a = await setup()

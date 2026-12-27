@@ -1,6 +1,6 @@
 # 会话分组 · OpenCode Desktop
 
-OpenCode Desktop 侧栏插件，按运行状态、未读状态和项目整理会话，支持按目录隐藏、搜索、批量管理与历史提问导航。
+OpenCode Desktop 侧栏插件，按运行状态、未读状态、正在输入状态和项目整理会话，支持按目录隐藏、搜索、批量管理与历史提问导航。
 
 界面跟随 Desktop 的语言，支持简体中文和英文。已在 Desktop 2.6.7 验证，使用 GUI contract `1.26`。
 

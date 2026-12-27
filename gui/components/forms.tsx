@@ -53,12 +53,16 @@ function block(title: string, desc: string | null, controls: Content) {
   )
 }
 
-function card(items: Content[], key?: string) {
+function separatedRows(items: Content[]) {
   const out = []
   for (const item of items.filter(Boolean)) {
     if (out.length) out.push(<box w="full" h={1} fill="border-weak" />)
     out.push(item)
   }
+  return out
+}
+
+function card(items: Content[], key?: string) {
   return (
     <col
       key={key}
@@ -74,7 +78,7 @@ function card(items: Content[], key?: string) {
       px={19}
       py={2}
     >
-      {out}
+      {separatedRows(items)}
     </col>
   )
 }
@@ -202,4 +206,4 @@ export function numericInputs(ctx: WindowContext, host: Host) {
   }
   return { spinner, reset }
 }
-export { setting, block, card, segments }
+export { setting, block, card, segments, separatedRows }

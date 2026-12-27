@@ -1,4 +1,5 @@
 import { navigationSettings } from './navigation-settings'
+import { GROUP } from '../constants/groups'
 import { tr } from '../i18n/index'
 import { iconSettings } from './icon-settings'
 import type { Host, Store, Config, Group } from '../types/types'
@@ -8,10 +9,18 @@ import { groupSettings, sample } from './group-settings'
 import { summaryItems, inlineSummary } from '../components/display'
 import { defaults, orderGroup } from '../core/preferences'
 import { picker } from '../components/color'
+import { style } from '../components/icons'
 import { setting, block, card, numericInputs } from '../components/forms'
 const keys = Object.keys(labels) as Group[]
 function registerSettings(ctx: WindowContext, host: Host, changed: ScriptSignal, store: Store) {
-  const colors = picker(ctx, host, changed)
+  const colors = picker(ctx, host, changed, () => {
+    const p = store.get()
+    return [
+      ...keys.flatMap((key) => Object.values(p.config[key].headerSummaryDotColors)),
+      ...Object.values(p.config.projects.projectSummaryDotColors ?? {}),
+      ...groups(decorate(host.snapshot(), p)).projects.map((project) => style(p, project).color),
+    ]
+  })
   const icons = iconSettings(ctx, host, changed, store, colors)
   const redraw = () => changed.Fire()
 
@@ -57,7 +66,7 @@ function registerSettings(ctx: WindowContext, host: Host, changed: ScriptSignal,
       snap = decorate(host.snapshot(), p),
       g = groups(snap)
 
-    const nodes = [
+    const heading = [
       <text size={13} color="text-weak" wrap={true} mb={8}>
         {tr('settings.description')}
       </text>,
@@ -76,6 +85,7 @@ function registerSettings(ctx: WindowContext, host: Host, changed: ScriptSignal,
       />,
     ]
 
+    const nodes: UiNode[] = []
     function section(i: number, build: () => UiNode[]) {
       const key = keys[i - 1],
         c = p.config[key]
@@ -137,7 +147,7 @@ function registerSettings(ctx: WindowContext, host: Host, changed: ScriptSignal,
         children.push(card(build(), 'panel-' + i))
         if (key)
           children.push(
-            <row w="full" align="center" gap={6} justify="end">
+            <row w="full" align="center" gap={6} justify="end" layout={false}>
               {p.undo?.key === key ? weak(tr('group.restored', { group: labels[key] })) : null}
               {p.undo?.key === key ? button(tr('action.undo'), () => dispatch({ undo: true })) : null}
               {button(
@@ -223,10 +233,10 @@ function registerSettings(ctx: WindowContext, host: Host, changed: ScriptSignal,
       section(0, () => [
         ...(
           [
-            ['running', tr('sidebar.runningHint')],
-            ['unread', tr('group.unread.description')],
-            ['recent', tr('sidebar.recentHint')],
-            ['chats', tr('sidebar.chatsHint')],
+            [GROUP.RUNNING, tr('sidebar.runningHint')],
+            [GROUP.UNREAD, tr('group.unread.description')],
+            [GROUP.RECENT, tr('sidebar.recentHint')],
+            [GROUP.CHATS, tr('sidebar.chatsHint')],
           ] as const
         ).map(([k, desc]) => {
           const title = tr('group.show', { group: labels[k] })
@@ -245,6 +255,16 @@ function registerSettings(ctx: WindowContext, host: Host, changed: ScriptSignal,
             />,
           )
         }),
+        setting(
+          tr('sidebar.animateRunning'),
+          tr('sidebar.animateRunningHint'),
+          <switch
+            key="animate-running"
+            label={tr('sidebar.animateRunning')}
+            checked={p.animateRunning}
+            onChange={(e) => set({ animateRunning: e.checked })}
+          />,
+        ),
         setting(
           tr('group.order'),
           tr('group.orderHint'),
@@ -311,7 +331,11 @@ function registerSettings(ctx: WindowContext, host: Host, changed: ScriptSignal,
     else navigationSettings(nodes, p, set, spinner)
     return (
       <col w="full" gap={12} pt={2} pb={32}>
-        {nodes}
+        {heading}
+        {/* 标签栏保持原位，正文按页独立，避免新旧控件交叉淡入淡出。 */}
+        <col key={'settings-' + tab} w="full" gap={12} layout={false} enter="none" exit="none">
+          {nodes}
+        </col>
       </col>
     )
   }

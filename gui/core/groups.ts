@@ -1,3 +1,4 @@
+import { sessionKey, projectKey } from './keys'
 import { tr } from '../i18n/index'
 import type { Groups, ProjectRow, Snapshot, Preferences, Row } from '../types/types'
 const labels = {
@@ -35,7 +36,7 @@ function groups({ server: current, projects, sessions }: Snapshot) {
                 id,
                 name: name || directory?.split(/[\\/]/).pop() || id,
                 directory,
-                key: server + ':project:' + id,
+                key: projectKey(server, id),
                 serverId: server,
                 children: [],
             }
@@ -47,7 +48,7 @@ function groups({ server: current, projects, sessions }: Snapshot) {
     for (const p of projects) if (hasProject(p.id)) project(p.id, p.name, p.directory)
     for (const item of sessions) {
         if (item.parentId || item.hidden || item.archived || (item.serverId && item.serverId !== server)) continue
-        const row: Row = { ...item, key: server + ':' + item.id, serverId: server }
+        const row: Row = { ...item, key: sessionKey(server, item.id), serverId: server }
         if (hasProject(row.projectId)) {
             const p = project(row.projectId, null, row.directory)
             row.projectName = p.name
@@ -55,6 +56,7 @@ function groups({ server: current, projects, sessions }: Snapshot) {
             result.recent.push(row)
         } else result.chats.push(row)
         if (row.busy) result.running.push(row)
+        // 未读分组也收纳待处理和错误会话；汇总里的未读数仍只统计 unread。
         if (row.unread || row.pending || row.error) result.unread.push(row)
     }
     return result
@@ -90,16 +92,16 @@ function decorate(snap: Snapshot, p: Preferences) {
     const closed = new Set(p.closedProjects)
     const hidden = directoryFilter(p.hiddenDirectories)
     for (const x of snap.projects) {
-        if (hasProject(x.id) && hidden(x.directory)) closed.add(snap.server + ':project:' + x.id)
+        if (hasProject(x.id) && hidden(x.directory)) closed.add(projectKey(snap.server, x.id))
     }
-    const visible = (id?: string | null) => !closed.has(snap.server + ':project:' + id)
+    const visible = (id?: string | null) => !closed.has(projectKey(snap.server, id))
     return {
         ...snap,
         projects: snap.projects.filter((x) => visible(x.id)),
         sessions: snap.sessions
             .filter((x) => visible(x.projectId) && !hidden(x.directory))
             .map((x) => {
-                const key = snap.server + ':' + x.id,
+                const key = sessionKey(snap.server, x.id),
                     flag = p.flags[key] || {}
                 return {
                     ...x,

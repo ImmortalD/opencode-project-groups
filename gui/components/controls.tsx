@@ -1,4 +1,4 @@
-import { reorder, toggle } from '../core/preferences'
+import { reorder, toggle } from '../core/ordering'
 const button = (
   text: string,
   onPress: () => unknown,

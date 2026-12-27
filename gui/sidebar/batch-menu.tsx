@@ -1,5 +1,6 @@
 import type { Host, Store, Group, Groups, Point, Row } from '../types/types'
 import { tr, selectionLabel } from '../i18n/index'
+import { GROUP } from '../constants/groups'
 import { groups, decorate, labels } from '../core/groups'
 import { button } from '../components/controls'
 import { BATCH_HEIGHT } from '../constants/metrics'
@@ -13,11 +14,11 @@ export interface Batch {
   before: Record<string, number>
   busy: boolean
 }
-export function isSessionGroup(key: string): key is Exclude<Group, 'projects'> {
-  return key !== 'projects' && Object.prototype.hasOwnProperty.call(labels, key)
+export function isSessionGroup(key: string): key is Exclude<Group, typeof GROUP.PROJECTS> {
+  return key !== GROUP.PROJECTS && Object.prototype.hasOwnProperty.call(labels, key)
 }
 export function batchRows(g: Groups, key: string) {
-  if (key === 'projects') return g.projects.flatMap((x) => x.children)
+  if (key === GROUP.PROJECTS) return g.projects.flatMap((x) => x.children)
   return isSessionGroup(key) ? g[key] : (g.projects.find((x) => x.key === key)?.children ?? [])
 }
 
@@ -105,7 +106,7 @@ export function batchControls(
         <row w="full" h={18} align="center" pl={9}>
           <text size={12} color="text-weak" shrink={true} truncate={true}>
             {selectionLabel(
-              isSessionGroup(batch.key) || batch.key === 'projects' ? labels[batch.key] : batch.name,
+              isSessionGroup(batch.key) || batch.key === GROUP.PROJECTS ? labels[batch.key] : batch.name,
               n,
             )}
           </text>

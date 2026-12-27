@@ -36,9 +36,10 @@ export function sessionContent(
   now: number,
   searching: boolean,
   batch: boolean,
+  animateRunning: boolean,
 ) {
   const offset = (ms: number) => host.svc('System').UtcOffset(ms)
-  const { info, time, icons } = rowInfo(x, key, cfg, now, offset)
+  const { info, time, icons } = rowInfo(x, key, cfg, now, offset, animateRunning)
   const text: UiTextProps = {
     truncate: true,
     grow: 1,

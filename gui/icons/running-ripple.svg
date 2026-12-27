@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <circle cx="12" cy="12" r="5"/>
+  <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="3" opacity=".5">
+    <animate attributeName="r" values="4.5;6.6;8.25;9.45;10" dur="1.6s" repeatCount="indefinite"/>
+    <animate attributeName="stroke-width" values="1.35;1.98;2.475;2.835;3" dur="1.6s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values=".9;.56;.29;.085;0" dur="1.6s" repeatCount="indefinite"/>
+  </circle>
+</svg>

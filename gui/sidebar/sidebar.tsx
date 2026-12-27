@@ -1,15 +1,22 @@
+import { sidebarClock, visibleClockDelay } from './clock'
+import { draftTracker } from './drafts'
+import { GROUP, STATUS } from '../constants/groups'
+import { SCOPE } from '../constants/options'
+import { reorder, ordered } from '../core/ordering'
+import { SECTION_INSET, RESIZE_HANDLE } from '../navigation/constants'
+import { sessionKey, projectKey } from '../core/keys'
+import { paginationTracker } from './pagination'
 import { tr } from '../i18n/index'
 import { batchControls, batchRows, isSessionGroup, type Batch } from './batch-menu'
-import { sessionContent } from './session-content'
+import { sessionList } from './session-list'
+import { sessionRow } from './session-row'
 import { searchBar } from './search-bar'
-import { textWidth, TOOLBAR_HEIGHT, BATCH_HEIGHT, HEADER_HEIGHT, ROW_GAP } from '../constants/metrics'
+import { TOOLBAR_HEIGHT, BATCH_HEIGHT, HEADER_HEIGHT, ROW_GAP } from '../constants/metrics'
 import type { Host, Store, Group, Row, ProjectRow, WindowMetrics, LayoutObserver, ListRow } from '../types/types'
-import ui from '@opencode/ui'
-import { groups, labels, decorate, hasProject } from '../core/groups'
-import { search, eligible, counts, rank, nextClockDelay } from '../core/query'
-import { summaryItems, inlineSummary, loadRow, pageHeight } from '../components/display'
-import { reorder, ordered, orderGroup } from '../core/preferences'
-import { badge } from '../components/icons'
+import { groups, labels, decorate } from '../core/groups'
+import { search, counts } from '../core/query'
+import { indicator, summaryItems, loadRow, pageHeight } from '../components/display'
+import { groupHeader } from './group-header'
 import { dragController, type Move, type Target } from './drag'
 import type { SummaryItem } from '../components/display'
 import { button, weak, toggle } from '../components/controls'
@@ -46,80 +53,37 @@ function registerSidebar(
 ) {
   const editor = ctx.CreateEditor(),
     system = host.svc('System')
-  const clock = ctx.CreateSignal()
-  let clockPending = false,
-    clockTimer: TaskHandle | null = null,
-    clockDelay = 0
-  function scheduleClock(delay: number | null) {
-    if (delay == null) {
-      if (!clockPending) return
-      clockTimer?.cancel?.()
-      clockPending = false
-      clockTimer = null
-      clockDelay = 0
-      return
-    }
-    if (clockPending && clockDelay <= delay) return
-    clockTimer?.cancel?.()
-    clockPending = true
-    clockDelay = delay
-    clockTimer = task.delay(delay, () => {
-      clockPending = false
-      clockTimer = null
-      clockDelay = 0
-      clock.Fire()
-    })
-  }
+  const { clock, scheduleClock } = sidebarClock(ctx)
   const ops = actions(host, store)
   let batch: Batch | null = null
 
-  const q = { scope: 0, cc: false, word: false, regex: false }
+  const q = { scope: SCOPE.ALL, cc: false, word: false, regex: false }
   const scopes = () => [tr('scope.all'), tr('scope.current'), tr('scope.none')]
   const redraw = () => changed.Fire()
   const drag = dragController(host, store, redraw, () => !!batch)
-  const drawViewport = viewport(store, redraw, drag.scroll)
+  const drawViewport = viewport(
+    store,
+    redraw,
+    drag.scroll,
+    layout
+      ? undefined
+      : (width) => {
+          if (metrics.sectionWidth === width) return
+          metrics.sectionWidth = width
+          redraw()
+        },
+  )
   let searchFolded: string[] = [],
     lastSearch = '',
     reveal = false
   let expanded: Record<string, number> = {},
     focus = 0,
-    matches: Row[] = [],
-    lastConfig: Record<string, string> = {}
+    matches: Row[] = []
+  const syncPagination = paginationTracker()
 
-  const drafts = new Map<string, { server: string | null; group: string; existing: Set<string> }>(),
-    tabs = host.svc('Tabs')
-  function trackDraft(s?: Session | null) {
-    if (!drafts.size) return
-    const list = tabs.List()
-    for (const [id, pending] of drafts) {
-      const tab = list.find((t) => t.id === id && t.server === pending.server)
-      if (!tab) {
-        drafts.delete(id)
-        continue
-      }
-      if (!s || s.serverId !== pending.server || tab.sessionId !== s.id) continue
-      drafts.delete(id)
-      const p = store.get(),
-        orders = { ...p.orders },
-        key = s.serverId + ':' + s.id
-      if (pending.existing.has(s.id)) continue
-      const project = hasProject(s.projectId)
-      const lists = project ? [s.serverId + ':project:' + s.projectId, 'recent'] : ['chats']
-      const g = groups(decorate(host.snapshot(), p))
-      for (const k of lists) {
-        const order = s.serverId + ':' + k
-        const cfg = isSessionGroup(k) ? p.config[k] : p.config.projects
-        if (orders[order]) orders[order] = [key, ...orders[order].filter((x) => x !== key)]
-        const rows = batchRows(g, k)
-        const index = eligible(rows, cfg, system.Now(), false, false, orders[order]).findIndex(
-          (x) => x.key === key,
-        )
-        if (!batch && index >= (expanded[k] || cfg.maxRows))
-          expanded[k] = Math.ceil((index + 1) / cfg.maxRows) * cfg.maxRows
-      }
-      store.set({ orders })
-    }
-  }
+  const { drafts, tabs, trackDraft } = draftTracker(host, store, (key, index, size) => {
+    if (!batch && index >= (expanded[key] || size)) expanded[key] = Math.ceil((index + 1) / size) * size
+  })
   tabs.Changed?.Connect(() => {
     trackDraft(host.svc('Sessions').Routed())
     redraw()
@@ -127,16 +91,16 @@ function registerSidebar(
   host.svc('Sessions').RoutedChanged.Connect((s) => {
     if (!s) return
     trackDraft(s)
-    const key = s.serverId + ':' + s.id
+    const key = sessionKey(s.serverId, s.id)
     const p = store.get(),
       flag = p.flags[key],
-      project = s.serverId + ':project:' + s.projectId
+      project = projectKey(s.serverId, s.projectId)
     if (p.closedProjects.includes(project))
       store.set({ closedProjects: p.closedProjects.filter((k) => k !== project) })
     if (flag?.closed || flag?.unread) ops.flag(key, { closed: false, ...(flag.unread ? { unread: false } : {}) })
   })
   function clear() {
-    q.scope = 0
+    q.scope = SCOPE.ALL
     q.cc = q.word = q.regex = false
     focus = 0
     editor.SetText('')
@@ -158,10 +122,13 @@ function registerSidebar(
   function render() {
     const snapshot = layout?.snapshot?.()
     const outerWidth = sidebarWidth(snapshot)
-    const measuredWidth = Math.min(
-      snapshot?.sidebarSections?.width ?? Infinity,
-      outerWidth != null ? outerWidth - 32 : metrics.sidebarWidth != null ? metrics.sidebarWidth - 24 : Infinity,
-    )
+    // 将三种宽度来源换算到同一坐标系。旧测量不含拖动手柄，内部测量已扣除两侧边距。
+    const outer = outerWidth ?? (metrics.sidebarWidth == null ? undefined : metrics.sidebarWidth + RESIZE_HANDLE)
+    const section =
+      outerWidth == null && metrics.sectionWidth != null
+        ? metrics.sectionWidth
+        : (outer ?? Infinity) - 2 * SECTION_INSET
+    const measuredWidth = Math.min(snapshot?.sidebarSections?.width ?? Infinity, section - 10)
     const measuredHeight = sidebarHeight(snapshot)
     const availableHeight = measuredHeight ?? fallbackHeight(host, metrics)
     const p = store.get(),
@@ -190,18 +157,8 @@ function registerSidebar(
         if (e.keyName === 'Escape') exitBatch()
       },
     }
-    const manualGroups = new Set(Object.keys(p.orders).map(orderGroup))
-    for (const key of p.order) {
-      const signature = JSON.stringify([host.current(), p.config[key], manualGroups.has(key)])
-      if (lastConfig[key] === signature) continue
-      lastConfig[key] = signature
-      for (const limits of batch ? [expanded, batch.before] : [expanded]) {
-        for (const id of Object.keys(limits)) {
-          if (id === key || (key === 'projects' && id.includes(':project:'))) delete limits[id]
-        }
-      }
-    }
-    const searching = !batch && (!!editor.Text() || !!q.scope)
+    syncPagination(p, host.current(), expanded, batch?.before)
+    const searching = !batch && (!!editor.Text() || q.scope !== SCOPE.ALL)
     const filter = searching ? JSON.stringify([editor.Text(), q]) : ''
     const reset = lastSearch !== filter
     if (reset) {
@@ -216,12 +173,13 @@ function registerSidebar(
       indices: number[] = []
     matches = []
     const projects = ordered(g.projects, p.orders[snap.server ?? ''])
-    // Header positions include all visible descendants, including collapsed/empty lists.
+    // 拖动命中位置按当前展开状态逐行累计，空列表和分页行也占高度。
     let top = 0
     const sections: Target[] = [],
       projectRows: Target[] = [],
       projectTargets: Target[] = []
-    const { insertion, lifted, preview, draggable } = drag.forView(snap.server, searching)
+    const dragView = drag.forView(snap.server, searching)
+    const { insertion, lifted, preview, draggable } = dragView
     const displayed: Row[] = []
     const scopeRows = batch ? batchRows(g, batch.key) : []
     const { batchMenu, toolbar } = batchControls(
@@ -239,22 +197,26 @@ function registerSidebar(
       append('retry', 26, () => button(tr('action.retry'), host.refresh))
     } else if (snap.loading) append('loading', 16, () => weak(tr('sidebar.loading')))
     top = nodes.reduce((n, row) => n + row.height, 0)
-    function header(key: string, name: string, rows: Row[] | ProjectRow[], project?: ProjectRow) {
+    function header(group: Group, rows: Row[], project?: ProjectRow) {
+      const key = project?.key ?? group
+      const name = project?.name ?? labels[group]
       const closed = (searching ? searchFolded : (batch || p).folded).includes(key)
       const positions = project ? projectRows : sections
-      const cfg = p.config[project ? 'projects' : (key as Group)]
-      const totals = key === 'projects' ? counts(g.recent, rows.length) : counts(rows as Row[])
+      const cfg = p.config[group]
+      // 项目标题统计全部项目会话；空项目没有会话，需要单独传入实际项目数。
+      const totals = counts(rows, key === GROUP.PROJECTS ? projects.length : undefined)
       const items = summaryItems(cfg, totals, project ? 'projectSummary' : 'headerSummary')
       const height = HEADER_HEIGHT
       positions.push({ id: key, center: top + height / 2 })
       if (project) projectTargets.push({ id: key, center: top + height / 2, project, header: true })
       top += height + ROW_GAP
       append(project && !batch ? 'menu-' + key : key, height + ROW_GAP, () =>
-        renderHeader(key, name, project, closed, positions, items, height),
+        renderHeader(group, key, name, project, closed, positions, items, height),
       )
       return !closed
     }
     function renderHeader(
+      section: Group,
       key: string,
       name: string,
       project: ProjectRow | undefined,
@@ -277,7 +239,7 @@ function registerSidebar(
       }
       const actions = []
       if (!batch && !searching) {
-        if (project || key === 'chats')
+        if (project || key === GROUP.CHATS)
           actions.push(
             button(
               '＋',
@@ -309,14 +271,14 @@ function registerSidebar(
         )
         if (!project)
           actions.push(
-            button('⚙', () => ops.quick(key as Group, 'options-' + key), {
+            button('⚙', () => ops.quick(section, 'options-' + key), {
               key: 'options-' + key,
               help: tr('group.settings'),
               w: 24,
             }),
           )
       }
-      const group = project ? 'projects' : 'sections'
+      const group = project ? GROUP.PROJECTS : 'sections'
       const move: Move = (from, to, pos) => {
         if (project)
           store.set({
@@ -332,47 +294,21 @@ function registerSidebar(
           })
         else store.set({ order: reorder(p.order, from as Group, to as Group, pos) })
       }
-      const title = (
-        <text truncate={true} shrink={!!project} minW={project ? 38 : 0} weight="semibold">
-          {name}
-        </text>
-      )
-      const buttons = actions.length * 27 + 2
-      // Without a measurement let the native row clip to the actual space.
-      // 项目行预留图标与最短名称；普通标题只扣除折叠箭头、间距和实际文案。
-      const available = measuredWidth - buttons - (project ? 102 : 34 + textWidth(name, 14))
-      const headerRow = (
-        <row
-          key={key}
-          w="full"
-          h={height}
-          align="center"
-          gap={5}
-          pl={project ? 8 : 0}
-          pr={2}
-          radius={6}
-          hoverGroup={true}
-          hover="surface-hover"
-          focusable={true}
-          onPress={fold}
-          help={project?.directory ?? undefined}
-          fill={lifted(group, key) ? 'surface-selected' : undefined}
-          {...draggable(group, positions, key, move)}
-        >
-          <text size={11} color="text-weak" w={12} shrink={false}>
-            {closed ? '›' : '⌄'}
-          </text>
-          {project ? badge(ui, p, project) : null}
-          {title}
-          {available > 0
-            ? inlineSummary(items, { shrink: !Number.isFinite(available), minW: 0 }, available)
-            : null}
-          <box grow={1} />
-          {actions}
-          {insertion(group, key)}
-          {preview(group, key, name, height)}
-        </row>
-      )
+      const headerRow = groupHeader({
+        key,
+        name,
+        project,
+        closed,
+        actions,
+        items,
+        fold,
+        preferences: p,
+        width: measuredWidth,
+        lifted: lifted(group, key),
+        drag: draggable(group, positions, key, move),
+        insertion: insertion(group, key),
+        preview: preview(group, key, name, height),
+      })
       if (!project || batch) return headerRow
       return (
         <frame
@@ -386,18 +322,35 @@ function registerSidebar(
         </frame>
       )
     }
-    function list(key: string, rows: Row[], project?: ProjectRow) {
-      const cfg = p.config[project ? 'projects' : (key as Group)]
-      const orderKey = snap.server + ':' + key
-      const status = key === 'running' || key === 'unread'
-      const sorted = eligible(rows, cfg, now, status, searching, p.orders[orderKey])
-      const items = searching ? sorted : sorted.slice(0, expanded[key] || cfg.maxRows)
-      const paged = !searching && sorted.length > cfg.maxRows
-      const height = cfg.line && (cfg.created || cfg.updated) ? 40 : 26
+    const rowContext = {
+      animateRunning: p.animateRunning,
+      host,
+      ops,
+      drag: dragView,
+      batchMenu,
+      batch: () => batch,
+      redraw,
+      now,
+      searching,
+      // 搜索焦点指向去重后的会话，项目组和最近组可能同时显示它。
+      selected: (row: Row) => (searching ? matches[focus]?.key === row.key : snap.active === row.id),
+    }
+    function list(group: Group, rows: Row[], project?: ProjectRow) {
+      const key = project?.key ?? group
+      const model = sessionList(host, store, {
+        group,
+        key,
+        server: snap.server,
+        rows,
+        now,
+        searching,
+        limit: expanded[key],
+      })
+      const { config: cfg, sorted, items, height, indent, paged } = model
       const pending =
-        key === 'chats' && !batch && !searching
+        key === GROUP.CHATS && !batch && !searching
           ? (tabs.List?.() || [])
-              .filter((t) => t.server === snap.server && !t.sessionId && drafts.get(t.id)?.group === 'chats')
+              .filter((t) => t.server === snap.server && !t.sessionId && drafts.get(t.id)?.group === GROUP.CHATS)
               .reverse()
           : []
       for (const tab of pending)
@@ -417,106 +370,39 @@ function registerSidebar(
             <text truncate={true} grow={1}>
               {tab.title || tr('sidebar.newChat')}
             </text>
+            {tab.active && host.input.draftActive() ? (
+              <row
+                key="draft-input"
+                help={tr('status.input')}
+                label={tr('status.input')}
+                align="center"
+                shrink={false}
+              >
+                {indicator(STATUS.INPUT, p.config.chats.headerSummaryDotColors.input)}
+              </row>
+            ) : null}
             {weak(tr('session.draft'))}
           </frame>
         ))
       top += pending.length * (height + ROW_GAP)
-      const step = height + ROW_GAP,
-        indent = project ? 26 : 10
+      const step = height + ROW_GAP
       const positions = project ? projectTargets : []
       items.forEach((x, i) => positions.push({ id: x.key, center: top + i * step + height / 2, project }))
       top += items.length ? items.length * step : pending.length ? 0 : 16
       if (paged) top += pageHeight
       if (batch) displayed.push(...items)
-      function renderRow(i: number) {
-        const x = items[i],
-          title = x.title || tr('session.new')
-        const move: Move = (from, to, pos) => {
-          const a = items.find((y) => y.key === from)
-          const b = items.find((y) => y.key === to)
-          if (!a || !b) return
-          if (!!a.pin !== !!b.pin) return host.notify(tr('sort.pinnedHint'))
-          const name = project ? 'projects' : key
-          const manual = { ...cfg }
-          if (rank(a, cfg) !== rank(b, cfg)) manual.priority = []
-          const keys = eligible(rows, cfg, now, status, true, p.orders[orderKey]).map((y) => y.key)
-          store.set({
-            orders: { ...p.orders, [orderKey]: reorder(keys, from, to, pos) },
-            config: { ...p.config, [name]: manual },
-          })
-        }
-        const projectName = x.projectName || g.projects.find((y) => y.id === x.projectId)?.name || tr('scope.none')
-        const { help, children } = sessionContent(
-          host,
-          ops,
-          x,
-          title,
-          projectName,
-          project ? 'projects' : key,
-          cfg,
-          now,
-          searching,
-          !!batch,
-        )
-        const press = () => {
-          if (!batch) return ops.opened(x)
-          if (!batch.busy) {
-            batch.selected = toggle(batch.selected, x.key)
-            redraw()
-          }
-        }
-        const manual = !searching && !batch
-        const wrapper: UiFrameProps = {
-          key: key + '-' + x.key,
-          w: 'full',
-          cursor: lifted(orderKey, x.key) ? 'grabbing' : 'default',
-          onPress: press,
-          onContextMenu: batch ? batchMenu : (e) => ops.menu(e, x, sorted),
-        }
-        const content = manual ? ui.row : ui.frame
-        const filled = (searching ? matches[focus]?.key === x.key : snap.active === x.id)
-          ? 'surface-selected'
-          : undefined
-        const node = content(
-          {
-            w: 'full',
-            h: height,
-            py: 4,
-            pl: indent,
-            pr: 4,
-            ...(manual ? draggable(orderKey, positions, x.key, move, x) : { ...wrapper, direction: 'row' }),
-            gap: 4,
-            align: 'center',
-            radius: 6,
-            focusable: true,
-            hover: 'surface-hover',
-            hoverGroup: true,
-            fill: lifted(orderKey, x.key) ? 'surface-2' : filled,
-            help,
-            onPress: press,
-          },
-          [
-            batch ? <checkbox text="" presentation={true} checked={batch.selected.includes(x.key)} /> : null,
-            ...children,
-            insertion(orderKey, x.key),
-            preview(orderKey, x.key, title, height),
-          ],
-        )
-        return manual ? (
-          <frame {...wrapper} raise={lifted(orderKey, x.key)} layout={true}>
-            {node}
-          </frame>
-        ) : (
-          node
-        )
-      }
-      items.forEach((x, i) => {
+      items.forEach((x) => {
         if (searching && !seen.has(x.key)) {
           seen.add(x.key)
           indices.push(nodes.length)
           matches.push(x)
         }
-        nodes.push({ key: key + '-' + x.key, height: step, render: () => renderRow(i) })
+        nodes.push({
+          key: key + '-' + x.key,
+          height: step,
+          clock: { session: x, config: cfg, group },
+          render: () => sessionRow(rowContext, model, positions, x),
+        })
       })
       if (!items.length && !pending.length && !searching)
         append(key + '-empty', 16, () => weak(tr('project.noSessions')))
@@ -552,37 +438,31 @@ function registerSidebar(
             redraw()
           },
         )
+    // 普通模式与批量模式共享标题、折叠和列表高度计算，只改变展示范围。
+    function renderProject(project: ProjectRow) {
+      if (header(GROUP.PROJECTS, project.children, project)) list(GROUP.PROJECTS, project.children, project)
+    }
+    function renderGroup(key: Group) {
+      if (key === GROUP.PROJECTS) {
+        if (header(key, g.recent)) projects.forEach(renderProject)
+      } else if (header(key, g[key])) list(key, g[key])
+    }
     if (batch) {
-      const k = batch.key
-      if (k === 'projects') {
-        if (header(k, labels[k], projects)) {
-          for (const project of projects)
-            if (header(project.key, project.name, project.children, project))
-              list(project.key, project.children, project)
-        }
-      } else if (isSessionGroup(k)) {
-        if (header(k, labels[k], g[k])) list(k, g[k])
-      } else {
-        const project = projects.find((x) => x.key === k)
-        if (project && header(k, project.name, project.children, project)) list(k, project.children, project)
+      const key = batch.key
+      if (isSessionGroup(key) || key === GROUP.PROJECTS) renderGroup(key)
+      else {
+        const project = projects.find((x) => x.key === key)
+        if (project) renderProject(project)
       }
     } else {
       if (result)
         append('search-summary', 18, () => weak(result.error || scopes()[q.scope] + ' · ' + result.rows.length))
-      for (const key of p.order) {
-        if (p.hidden.includes(key) || !header(key, labels[key], g[key])) continue
-        if (key === 'projects') {
-          for (const project of projects)
-            if (header(project.key, project.name, project.children, project))
-              list(project.key, project.children, project)
-        } else list(key, g[key])
-      }
+      for (const key of p.order) if (!p.hidden.includes(key)) renderGroup(key)
     }
     if (focus >= matches.length) focus = 0
     const target = reset ? 0 : reveal ? indices[focus] : undefined
     reveal = false
-    scheduleClock(nextClockDelay(snap.sessions, Object.values(p.config), now))
-    return drawViewport(
+    const content = drawViewport(
       nodes,
       batch ? toolbar(batch) : bar,
       batch ? BATCH_HEIGHT : TOOLBAR_HEIGHT,
@@ -592,6 +472,9 @@ function registerSidebar(
       target,
       batch ? { ...batchKeys, onContextMenu: batchMenu } : null,
     )
+    // drawViewport 会校正滚动位置和可用高度；使用本次布局结果安排下一次刷新。
+    scheduleClock(visibleClockDelay(nodes, drag.scroll.offset, drag.scroll.height, now))
+    return content
   }
   ctx.AddSlot({
     id: 'project-groups-sidebar',
