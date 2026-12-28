@@ -2,12 +2,20 @@ import { relocation } from '../services/relocate'
 import type { Host, Store, Row, ProjectRow, ScrollState, Placement } from '../types/types'
 import { orderKey } from '../core/keys'
 import { GROUP } from '../constants/groups'
+
+// Centers are measured in scroll-content coordinates. Project
+// headers are valid cross-project targets even when their
+// children are folded.
 export interface Target {
   id: string
   center: number
   project?: ProjectRow
   header?: boolean
 }
+
+// A gesture records its origin separately from the current
+// destination. The preview follows the source while an insertion
+// mark can appear in another project.
 interface Gesture {
   group: string
   from: string
@@ -22,18 +30,27 @@ interface Gesture {
 }
 export type Move = (from: string, to: string, position: Placement) => void
 
-// 手势跨重绘保留；每次绘制按当前分组和可见行重新计算目标。
+// Preserve the gesture across redraws. Each render supplies fresh
+// target positions for the groups and rows that are currently expanded.
 export function dragController(host: Host, store: Store, redraw: () => void, selecting: () => boolean) {
   let gesture: Gesture | null = null
   const scroll: ScrollState = { offset: 0, height: 0, step: () => false, moved: () => gesture?.retarget?.() }
 
   const relocate = relocation(host, store)
+
+  // A delayed scroll step can outlive the drag that scheduled it.
+  // Match by token so even a new drag of the same row cannot
+  // inherit the old loop.
   function autoScroll(token: object) {
     if (gesture?.token !== token || !gesture.edge) return
     if (scroll.step(gesture.edge)) task.delay(0.16, () => autoScroll(token))
   }
 
   function forView(server: string | null, searching: boolean) {
+
+    // A session can appear in several groups at once. Scope the
+    // insertion marker to the destination list so a matching key
+    // elsewhere stays unmarked.
     function insertion(group: string, id: string) {
       if (
         selecting() ||
@@ -53,6 +70,8 @@ export function dragController(host: Host, store: Store, redraw: () => void, sel
         />
       )
     }
+    // Delay the floating preview until the pointer has moved far enough
+    // to distinguish dragging from a slightly unsteady click.
     const lifted = (group: string, id: string) =>
       gesture?.group === group && gesture.from === id && Math.abs(gesture.dy) >= 4
     function preview(group: string, id: string, title: string, h: number) {
@@ -79,6 +98,10 @@ export function dragController(host: Host, store: Store, redraw: () => void, sel
         </row>
       )
     }
+
+    // Search and batch mode never attach drag handlers. Also check the
+    // live selection and server during movement because the original
+    // handler may outlive its render.
     function draggable(group: string, rows: Target[], id: string, move: Move, session?: Row): UiBoxProps {
       if (selecting() || searching) return {}
       function onDrag(e: Pick<UiEvent, 'phase' | 'dy' | 'cancelled'>) {
@@ -99,11 +122,19 @@ export function dragController(host: Host, store: Store, redraw: () => void, sel
           return
         }
         const dy = e.dy + (session ? scroll.offset - gesture.start : 0)
+        // The pointer delta is relative to the viewport. Include the scroll
+        // distance since press to keep the session centered over the
+        // correct content row.
         const y = origin.center + dy
         const nearest = rows.reduce((a, b) => (Math.abs(b.center - y) < Math.abs(a.center - y) ? b : a), origin)
+        // A project header is a destination only when changing projects.
+        // Reject drops far from every row so empty space cannot silently
+        // reorder a session.
         const cross = session && nearest.project && nearest.project.id !== session.projectId
         const outside = session && (Math.abs(nearest.center - y) > 36 || (nearest.header && !cross))
-        // 展开后的分组可能高于视口，此时允许直接跨到相邻标题。
+        // Expanded groups can be taller than the viewport. Allow a
+        // deliberate header drag to reach the adjacent header without
+        // crossing every child row.
         const adjacent = rows[rows.indexOf(origin) + Math.sign(e.dy)]
         const to = outside
           ? id
@@ -111,6 +142,9 @@ export function dragController(host: Host, store: Store, redraw: () => void, sel
             ? adjacent.id
             : nearest.id
         const after = cross ? nearest.header || y > nearest.center : dy > 0
+        // Commit exactly once on release. Reordering inside a list is
+        // local; crossing a project boundary requires a separate server
+        // move and confirmation.
         if (e.phase === 'up') {
           gesture = null
           if (to !== id && !e.cancelled) {
@@ -121,7 +155,9 @@ export function dragController(host: Host, store: Store, redraw: () => void, sel
           redraw()
         } else if (dy !== gesture.dy) {
           const pos = y - scroll.offset
-          // 距上下边缘 22 px 内触发自动滚动；忽略不超过 5 px 的抖动。
+          // Start scrolling within 22 px of either edge. Ignore motion of
+          // five pixels or less so clicking a row near the boundary leaves
+          // the viewport still.
           const edge = session && Math.abs(e.dy) > 5 ? (pos < 22 ? -1 : pos > scroll.height - 22 ? 1 : 0) : 0
           const start = edge && !gesture.edge
           const delta = e.dy
@@ -136,6 +172,9 @@ export function dragController(host: Host, store: Store, redraw: () => void, sel
                 ? GROUP.PROJECTS
                 : orderKey(server, nearest.project!.key)
               : group,
+            // Scrolling can move a different target under a stationary pointer.
+            // Replay the original pointer delta against the new scroll offset
+            // after each step.
             retarget: session ? () => onDrag({ phase: 'move', dy: delta }) : null,
           }
           if (start) {

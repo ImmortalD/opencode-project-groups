@@ -26,7 +26,7 @@ function inputStore(app: ReturnType<typeof fixture>) {
     return app.services.Store.Value('input', []) as { Get: () => string[]; Set: (x: string[]) => void }
 }
 
-test('重启后从插件 Store 恢复正在输入：所有记录的会话直接显示并计入汇总', async () => {
+test('Restart restores all typing indicators and counts from Store', async () => {
     const app = fixture({ stores: { input: ['local:a'] } })
     await app.ready
     const nodes = app.render()
@@ -36,11 +36,11 @@ test('重启后从插件 Store 恢复正在输入：所有记录的会话直接�
     assert.equal(hasSummary(nodes, 'recent', '正在输入'), true)
     assert.equal(hasSummary(nodes, 'local:project:p', '正在输入'), true)
     assert.equal(hasSummary(nodes, 'chats', '正在输入'), false)
-    // 运行中组不提供「正在输入」统计
+    // Running has no typing counter.
     assert.equal(hasSummary(nodes, 'running', '正在输入'), false)
 })
 
-test('活动会话输入实时更新并写入 Store，只在翻转时重绘，切换会话后校准', async () => {
+test('Composer changes persist immediately, redraw only on transitions and resync on session switches', async () => {
     const handlers: { text?: Function; submitted?: Function; tabs?: Function } = {}
     let empty = true,
         activeId = 'a'
@@ -120,7 +120,7 @@ test('活动会话输入实时更新并写入 Store，只在翻转时重绘，�
     assert.deepEqual(store.Get(), ['local:b'])
 })
 
-test('其他窗口写入的输入状态通过共享 Store 同步', async () => {
+test('Shared Store propagates typing state across windows', async () => {
     const app = fixture()
     await app.ready
     assert.equal(hasPencil(app.render(), 'chats-local:b'), false)
@@ -133,7 +133,7 @@ test('其他窗口写入的输入状态通过共享 Store 同步', async () => {
     assert.equal(hasPencil(app.render(), 'chats-local:b'), true)
 })
 
-test('优先排序支持正在输入优先：会话顺序、设置与快捷菜单', async () => {
+test('Typing priority works in session order, settings and quick menus', async () => {
     const app = fixture({
         stores: { input: ['local:b'] },
         seed: { config: { recent: { priority: ['input'] } } },
@@ -181,7 +181,42 @@ test('优先排序支持正在输入优先：会话顺序、设置与快捷菜�
     assert.ok(order() < 0)
 })
 
-test('活动的新对话草稿行也显示正在输入图标', async () => {
+test('Drafts retain separate typing indicators, colors and counts across Projects and Recent', async () => {
+    let active = 'one', empty = false
+    const a = fixture({
+        cacheMemo: true,
+        beforeInit(s) {
+            s.Tabs.List = () => ['one', 'two'].map((id) => ({
+                id, kind: 'draft', server: 'local', directory: 'D:/demo', active: id === active,
+            }))
+            s.Composer = { Active: () => true, IsEmpty: () => empty }
+        },
+    })
+    await a.ready
+    await a.tick()
+    active = 'two'
+    a.services.Tabs.Changed.Fire()
+    await a.tick()
+    active = ''
+    empty = true
+    a.services.Tabs.Changed.Fire()
+    await a.tick()
+    const nodes = a.render()
+    for (const key of ['local:project:p', 'recent', 'projects']) {
+        assert.ok(hasSummary(nodes, key, '2 正在输入'))
+        assert.ok(hasSummary(nodes, key, '3 会话'))
+    }
+    assert.ok(hasPencil(nodes, 'local:project:p-draft-one'))
+    assert.ok(hasPencil(nodes, 'recent-draft-two'))
+    active = 'one'
+    a.services.Tabs.Changed.Fire()
+    await a.tick()
+    assert.equal(hasPencil(a.render(), 'local:project:p-draft-one'), false)
+    assert.ok(hasPencil(a.render(), 'local:project:p-draft-two'))
+    assert.deepEqual(inputStore(a).Get(), [])
+})
+
+test('Active standalone drafts display the typing indicator', async () => {
     let tabs: any[] = []
     let text: Function | undefined
     const a = fixture({

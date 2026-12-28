@@ -4,21 +4,30 @@ import { isProjectKey, orderGroup } from '../core/keys'
 
 type Limits = Record<string, number>
 
+// Track page limits by list but invalidate them by group. Editing
+// Projects affects every project list while changes to Recent leave
+// those lists alone.
 export function paginationTracker() {
     let previous: Preferences | undefined
     let server: string | null | undefined
     const signatures: Record<string, string> = {}
     return (preferences: Preferences, current: string | null, expanded: Limits, beforeBatch?: Limits) => {
-        // Store 以新对象发布配置。计时器和拖动产生的重绘无需重新序列化所有分组。
+        // Store publishes preferences as new objects. Clock ticks and drag
+        // previews can reuse the existing signatures without serializing
+        // every group again.
         if (previous === preferences && server === current) return
         previous = preferences
         server = current
+        // Track whether manual ordering exists rather than every position.
+        // Moving a second row should not collapse a list the user
+        // expanded for dragging.
         const manualGroups = new Set(Object.keys(preferences.orders).map(orderGroup))
         for (const key of preferences.order) {
             const signature = JSON.stringify([server, preferences.config[key], manualGroups.has(key)])
             if (signatures[key] === signature) continue
             signatures[key] = signature
-            // 同时清理批量模式入口保存的页数，防止退出时恢复已失效的分页。
+            // Clear the pre-batch snapshot too. Otherwise exiting selection
+            // could restore page limits invalidated by a settings or server change.
             for (const limits of beforeBatch ? [expanded, beforeBatch] : [expanded]) {
                 for (const id of Object.keys(limits))
                     if (id === key || (key === GROUP.PROJECTS && isProjectKey(id))) delete limits[id]

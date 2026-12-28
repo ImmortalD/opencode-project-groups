@@ -4,11 +4,17 @@ import { tr } from '../i18n/index'
 import { check } from '../components/controls'
 import { setting, card, segments, type numericInputs } from '../components/forms'
 import type { Preferences, Store } from '../types/types'
+import type { picker } from '../components/color'
+import { colorButton } from './summary-settings'
+
+// Edit navigation separately from group preferences. The rail and
+// its preview consume the same length, spacing and hover options.
 export function navigationSettings(
   nodes: UiNode[],
   p: Preferences,
   set: Store['set'],
   spinner: ReturnType<typeof numericInputs>['spinner'],
+  colors: ReturnType<typeof picker>,
 ) {
   const n = p.nav,
     save = (patch: Partial<Preferences['nav']>) => set({ nav: { ...n, ...patch } })
@@ -76,12 +82,26 @@ export function navigationSettings(
                 (v) => save({ preview: option(PREVIEW, v, PREVIEW.ANSWER) }),
               ),
             ),
+            setting(tr('nav.mini'), tr('nav.miniHint'),
+              check(tr('nav.showMini'), n.minimized, (minimized) => save({ minimized }))),
+            setting(tr('nav.total'), tr('nav.totalHint'),
+              check(tr('nav.showTotal'), n.total, (total) => save({ total }))),
+            setting(tr('nav.numbers'), tr('nav.numbersHint'),
+              check(tr('nav.showNumbers'), n.numbers, (numbers) => save({ numbers }))),
+            ...(n.numbers ? [
+              setting(tr('nav.numberColor'), null,
+                colorButton('nav-number', n.numberColor, () =>
+                  colors.open(n.numberColor, (numberColor) => save({ numberColor })))),
+            ] : []),
           ]
         : []),
     ]),
   )
+  // Retain the chosen geometry while navigation is disabled so the
+  // next enable restores the previous layout.
   if (!n.show) return
-  // 设置预览以半尺寸显示正间距，实际导航仍按原始 px 值定位。
+  // Scale positive offsets by half in the compact preview. The live
+  // rail uses the original distance in logical pixels.
   const previewGap = Math.max(0, Math.round(n.distance * 0.5))
   nodes.push(
     <col w="full" gap={10} fill="surface-1" border="border-weak" borderWidth={1} radius={10} px={14} py={12}>

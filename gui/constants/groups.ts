@@ -1,4 +1,6 @@
-// 这些值同时是已保存配置中的键。分组、会话状态和数量汇总各有独立的取值范围。
+// These strings double as preference keys. A group controls
+// membership, a status describes one row, and a summary may also
+// count projects or sessions.
 export const GROUP = {
     RUNNING: 'running',
     UNREAD: 'unread',
@@ -19,6 +21,9 @@ export const STATUS = {
 } as const
 export type Status = (typeof STATUS)[keyof typeof STATUS]
 export const STATUSES = Object.values(STATUS)
+
+// Only these statuses can move a row ahead of its peers. Their
+// declaration order is the default precedence for new groups.
 export const PRIORITIES = [STATUS.RUNNING, STATUS.UNREAD, STATUS.INPUT] as const
 export type Priority = (typeof PRIORITIES)[number]
 export const isPriority = (key: string): key is Priority => PRIORITIES.some((value) => value === key)
@@ -26,11 +31,16 @@ export const isStatus = (key: string): key is Status => STATUSES.some((value) =>
 
 export const SUMMARY = { ...STATUS, PROJECTS: 'projects', SESSIONS: 'sessions' } as const
 export type SummaryKey = (typeof SUMMARY)[keyof typeof SUMMARY]
-// 早期版本用圆点表示状态，图标开关继续沿用 dot，避免重写用户的部件顺序。
+
+// The first version rendered a dot. Keep its stored name so
+// switching to icons preserves custom part order.
 export const PART = { ICON: 'dot', NUMBER: 'number', TEXT: 'text' } as const
 export type SummaryPart = (typeof PART)[keyof typeof PART]
 export const PARTS = Object.values(PART)
 
+// This list defines both the initial header order and the set of
+// choices accepted when restoring settings. Chats have no parent
+// projects to count.
 export function headerItems(group: Group): SummaryKey[] {
     switch (group) {
         case GROUP.RUNNING:

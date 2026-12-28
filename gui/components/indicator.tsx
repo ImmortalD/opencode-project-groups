@@ -2,6 +2,8 @@ import { STATUS, SUMMARY, type SummaryKey } from '../constants/groups'
 import { STATUS_SIZE } from '../constants/metrics'
 import ui from '@opencode/ui'
 
+// Layout estimates and the rendered icon must use identical
+// dimensions or compact headers will truncate too early.
 export function indicatorSize(k: SummaryKey) {
   return k === STATUS.RUNNING ? STATUS_SIZE.RUNNING : STATUS_SIZE.NORMAL
 }
@@ -13,18 +15,24 @@ const summaryPaths: Record<string, string> = {
   unread:
     'M2 7Q2 5 5 5H13Q13 8 15 9.5L12 12L2 5.8Z M2 8.5L11 14.2Q12 15 13 14.2L17 11Q20 12 22 10V17Q22 20 19 20H5Q2 20 2 17Z',
 }
+
+// The same artwork appears on session rows and in counters.
+// Animation is opt-in at the call site so static previews remain possible.
 export function indicator(k: SummaryKey, ink: string, animateRunning = false) {
-  const color = ui.hex(ink)
+  const color = ink === 'text-weak' ? ink : ui.hex(ink)
   const size = indicatorSize(k)
   if (k === STATUS.RUNNING) {
-    // R15 仅让外圈扩散，关闭动画时使用不含动画节点的静态图。
-    // 显式带上插件 ID；Desktop 2.6.7 直接传文件名会显示默认文件夹。
+    // R15 animates only its outer ring. The static asset has no
+    // animation nodes. Desktop 2.6.7 needs a plugin-qualified icon name
+    // or it shows the default folder.
     return (
       <icon size={size} color={color}>
-        {animateRunning ? 'project-groups:running-ripple' : 'project-groups:running-static'}
+        {animateRunning ? 'session-manager:running-ripple' : 'session-manager:running-static'}
       </icon>
     )
   }
+  // Most indicators fit a single path. The unread envelope also needs
+  // a separate circular badge in the same coordinate space.
   if (summaryPaths[k]) {
     const shapes: UiCanvasProps['shapes'] =
       k === SUMMARY.PROJECTS

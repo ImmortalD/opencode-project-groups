@@ -9,7 +9,8 @@ import { badge } from '../components/icons'
 import type { Config, Group, Preferences, ProjectRow, SummaryField } from '../types/types'
 import type { picker } from '../components/color'
 
-// 顺序包含未勾选项。拖动只改变排列，不能顺带打开用户已关闭的选项。
+// Order includes unchecked choices. Moving an item changes its
+// position without enabling options the user deliberately disabled.
 export function orderedChecks<T extends string>(
   id: string,
   order: T[],
@@ -42,7 +43,9 @@ export function orderedChecks<T extends string>(
   )
 }
 
-function colorButton(id: string, color: string, select: () => void) {
+// Give each swatch a stable control identity even as its color
+// changes. The picker callback determines the exact field to update.
+export function colorButton(id: string, color: string, select: () => void) {
   return (
     <row
       key={'color-' + id}
@@ -89,6 +92,9 @@ export function summarySettings(
 ) {
   const config = preferences.config[group]
   const names = summaryNames()
+
+  // Use the sidebar renderer with sample counts. A project example
+  // selects its own summary fields even inside the Projects section.
   function preview(title: string, counts: Record<string, number>, item?: Pick<ProjectRow, 'key' | 'name'>) {
     const field = item ? 'projectSummary' : 'headerSummary'
     return (
@@ -102,7 +108,8 @@ export function summarySettings(
     )
   }
   function fields(field: SummaryField, title: string) {
-    // 项目行和分组标题共用控件，但存储和拖动标识都要按 field 隔离。
+    // Header and project rows share controls. Include the field in both
+    // the storage keys and drag IDs to keep their edits independent.
     const prefix = group + '-' + field
     const { order, shown, parts, colors: ink } = readSummary(config, field)
     const rows = [
@@ -122,6 +129,8 @@ export function summarySettings(
         ),
       ),
     ]
+    // Start with enabled parts in their saved order, then append any
+    // missing choices so disabled parts remain available for selection.
     for (const key of order) {
       const id = prefix + '-' + key
       const enabled = parts[key]

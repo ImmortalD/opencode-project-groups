@@ -12,12 +12,16 @@ import { picker } from '../components/color'
 import { style } from '../components/icons'
 import { setting, block, card, numericInputs } from '../components/forms'
 const keys = Object.keys(labels) as Group[]
+
+// The page owns long-lived editors and expansion state. Individual
+// sections are rebuilt from current preferences as they become visible.
 function registerSettings(ctx: WindowContext, host: Host, changed: ScriptSignal, store: Store) {
   const colors = picker(ctx, host, changed, () => {
     const p = store.get()
     return [
       ...keys.flatMap((key) => Object.values(p.config[key].headerSummaryDotColors)),
       ...Object.values(p.config.projects.projectSummaryDotColors ?? {}),
+      p.nav.numberColor,
       ...groups(decorate(host.snapshot(), p)).projects.map((project) => style(p, project).color),
     ]
   })
@@ -28,6 +32,9 @@ function registerSettings(ctx: WindowContext, host: Host, changed: ScriptSignal,
     open: number[] = []
   const { dispatch, set } = store
   const directory = ctx.CreateEditor()
+
+  // Normalize typed and picked paths through the same validation. An
+  // existing parent rule already covers all of its descendants.
   function addDirectory() {
     const path = directoryPath(directory.Text()),
       roots = store.get().hiddenDirectories
@@ -36,6 +43,9 @@ function registerSettings(ctx: WindowContext, host: Host, changed: ScriptSignal,
     directory.SetText('')
     set({ hiddenDirectories: [...roots, path] })
   }
+
+  // Picking a folder fills the editor first. Only the separate add
+  // action changes which sessions appear in the sidebar.
   function pickDirectory() {
     task.spawn(async () => {
       try {
@@ -49,7 +59,8 @@ function registerSettings(ctx: WindowContext, host: Host, changed: ScriptSignal,
   const inputs = numericInputs(ctx, host)
   const { spinner } = inputs
   const pages = new Map<Group, { signature: string; limits: Map<string, number> }>()
-  // 示例会话从 1 分 5 秒开始计时，切换设置页时不重置。
+  // Start the example at one minute and five seconds. Keep the same
+  // origin when switching tabs so the sample timer stays continuous.
   const started = host.svc('System').Now() - 65000
 
   function render() {
@@ -86,10 +97,15 @@ function registerSettings(ctx: WindowContext, host: Host, changed: ScriptSignal,
     ]
 
     const nodes: UiNode[] = []
+
+    // Section zero holds global controls. The remaining indices address
+    // groups, each with its own expansion state and reset target.
     function section(i: number, build: () => UiNode[]) {
       const key = keys[i - 1],
         c = p.config[key]
       const base = key && defaults(key)
+      // A drag changes the stored order even when every visible control
+      // matches its default. Such groups still need an enabled reset action.
       const custom =
         key &&
         ((Object.keys(base) as (keyof Config)[]).some((k) => JSON.stringify(base[k]) !== JSON.stringify(c[k])) ||
@@ -136,6 +152,8 @@ function registerSettings(ctx: WindowContext, host: Host, changed: ScriptSignal,
         </frame>
       )
       const children = [header]
+      // Build expensive previews only for expanded sections. Keep their
+      // editors and saved limits outside this conditional subtree.
       if (expanded) {
         if (key) children.push(weak(descriptions[i - 1]))
         if (i === 1 || i === 2)
@@ -326,20 +344,23 @@ function registerSettings(ctx: WindowContext, host: Host, changed: ScriptSignal,
       )
     }
 
+    // Render just the selected page. The tab strip keeps its identity
+    // as the body changes.
     if (tab === 'display') display()
     else if (tab === 'icons') icons(nodes, p, g)
-    else navigationSettings(nodes, p, set, spinner)
+    else navigationSettings(nodes, p, set, spinner, colors)
     return (
       <col w="full" gap={12} pt={2} pb={32}>
         {heading}
-        {/* 标签栏保持原位，正文按页独立，避免新旧控件交叉淡入淡出。 */}
+        {/* Key each page separately to prevent outgoing controls from fading through the new page. */}
         <col key={'settings-' + tab} w="full" gap={12} layout={false} enter="none" exit="none">
           {nodes}
         </col>
       </col>
     )
   }
-  // 编辑器聚焦和光标移动不会改变设置版本，整页缓存会丢失这些更新。
+  // Focus and caret movement do not increment the settings version.
+  // Caching the whole page by version would suppress native editor updates.
   ctx.AddSettingsPage({
     id: 'groups',
     title: tr('title'),

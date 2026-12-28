@@ -3,12 +3,18 @@ import type { Host } from '../types/types'
 import ui from '@opencode/ui'
 import { valid, clamp, encode, decode, rgb } from '../core/color'
 import { button, weak } from './controls'
+
+// One picker coordinates the color plane, hue slider and text
+// editors. The same controls can edit either a summary color or a
+// pending project badge.
 function picker(ctx: WindowContext, host: Host, changed: ScriptSignal, usedColors: () => string[]) {
   const hex = ctx.CreateEditor(),
     channels = ['r', 'g', 'b'].map(() => ctx.CreateEditor())
   const values = () => channels.map((e) => e.Text())
   const validChannel = (x: string) => /^\d{1,3}$/.test(x) && +x <= 255
   const value = () => '#' + hex.Text()
+  // Save requires all four fields to be complete. During partial
+  // entry the preview may still show the last valid color.
   const ready = () => valid(value()) && values().every(validChannel)
   let h = 0,
     s = 0,
@@ -16,6 +22,10 @@ function picker(ctx: WindowContext, host: Host, changed: ScriptSignal, usedColor
     syncing = false,
     samples: string[] = [],
     save: ((color: string) => void) | null
+
+  // Programmatic editor changes can fire their own change events.
+  // Guard the entire update and leave the originating editor alone to
+  // preserve its caret and partial text.
   function sync(color: string | null, source?: 'drag' | 'rgb' | 'hex') {
     if (syncing) return
     if (!source) samples = []
@@ -25,6 +35,9 @@ function picker(ctx: WindowContext, host: Host, changed: ScriptSignal, usedColor
         const [r, g, b] = decode(color),
           max = Math.max(r, g, b),
           d = max - Math.min(r, g, b)
+        // A drag already supplied exact HSV coordinates. Converting the
+        // rounded RGB bytes back on each move would make the handle jump.
+        // Gray also has no unique hue, so retain the previous one.
         if (source !== 'drag') {
           if (d) h = (((max === r ? (g - b) / d : max === g ? 2 + (b - r) / d : 4 + (r - g) / d) + 6) % 6) / 6
           s = max ? d / max : 0
@@ -48,6 +61,9 @@ function picker(ctx: WindowContext, host: Host, changed: ScriptSignal, usedColor
     e.Changed.Connect(() => {
       if (!syncing) sync(values().every(validChannel) ? encode(values().map(Number)) : null, 'rgb')
     })
+
+  // Build gradients as canvas shapes so the panel can use the current
+  // hue without generating a separate image for every color.
   function gradient(
     width: number,
     height: number,
@@ -65,6 +81,10 @@ function picker(ctx: WindowContext, host: Host, changed: ScriptSignal, usedColor
       },
     }
   }
+
+  // Share pointer handling between the one-dimensional hue slider and
+  // the two-dimensional plane. Coordinates arrive as fractions of the
+  // control dimensions.
   function strip(hue: boolean, panelWidth: number) {
     const width = hue ? panelWidth - 84 : panelWidth
     const height = hue ? 16 : 168
@@ -81,6 +101,8 @@ function picker(ctx: WindowContext, host: Host, changed: ScriptSignal, usedColor
         h={height}
         onDrag={(e) => {
           if (e.cancelled || e.fx == null || (!hue && e.fy == null)) return
+          // The hue strip runs in reverse. On the plane, moving down reduces
+          // brightness because screen coordinates start at the top.
           if (hue) h = 1 - clamp(e.fx)
           else {
             s = clamp(e.fx)
@@ -105,6 +127,9 @@ function picker(ctx: WindowContext, host: Host, changed: ScriptSignal, usedColor
       </row>
     )
   }
+
+  // Take the available width from the embedding dialog. Badge editing
+  // and standalone color selection have different space for fields.
   function panel(width = 288) {
     const channelWidth = Math.round((width - 24) * 0.22)
     const field = (key: string, editor: Editor, w: number, invalid: boolean) => (
@@ -129,6 +154,9 @@ function picker(ctx: WindowContext, host: Host, changed: ScriptSignal, usedColor
             radius={6}
             hover="surface-hover"
             onPress={() => {
+              // Sample the current palette only when the user opens it.
+              // Canonicalize case before deduplication so two spellings of a
+              // color share a swatch.
               samples = samples.length
                 ? []
                 : [
@@ -199,6 +227,8 @@ function picker(ctx: WindowContext, host: Host, changed: ScriptSignal, usedColor
       </col>
     )
   }
+  // Release the pending callback on dismissal so reopening the picker
+  // cannot write to the previous setting.
   const close = () => {
     save = null
     host.svc('Dialog').Close()
@@ -210,7 +240,9 @@ function picker(ctx: WindowContext, host: Host, changed: ScriptSignal, usedColor
     onDismiss: () => {
       save = null
     },
-    // 仅按 changed 缓存弹窗会吞掉输入框的焦点变化。
+    // A focus change can occur without a color change. Caching the
+    // entire dialog by the changed signal would leave the editor in its
+    // previous focus state.
     render: () => (
       <col px={12} py={10} gap={8} align="center">
         {panel(456)}

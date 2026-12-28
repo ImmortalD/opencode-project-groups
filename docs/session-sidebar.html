@@ -2,15 +2,18 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OpenCode Desktop · 会话分组 · 侧栏与设置</title>
+<title>OpenCode Desktop · Session Manager · 侧栏与设置</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font:14px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;color:#282a30;background:white}
 body{display:grid;grid-template-columns:min(318px,100vw) 1fr}aside{background:#f8f9fb;height:100vh;position:sticky;top:0;border-right:1px solid #e5e6ea;padding:14px 10px;display:flex;flex-direction:column;user-select:none}
 button,input{font:inherit;color:inherit;border:0;background:none;min-width:0}button{cursor:pointer;border-radius:7px;display:flex;align-items:center;gap:9px;padding:5px 10px;text-align:left}
 button:hover,.selected{background:#e9ebef;color:#18191b}button:focus-visible{outline:2px solid #5586ce}
 nav button,.row,.head,#menu button{width:100%;height:33px}nav{color:#656870}svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-#bar{display:flex;align-items:center;margin:12px 4px 0;background:white;border:1px solid #dddfe4;border-radius:9px;color:#646875;padding:2px 4px;gap:1px}
-#bar:focus-within{border-color:#7498d0;box-shadow:0 0 0 2px #648acd1c}#bar button{height:25px;padding:3px 5px;font:14px "Segoe UI";border-radius:5px}
+#bar{display:flex;align-items:center;margin:12px 0 0;background:white;border:1px solid #dddfe4;border-radius:8px;color:#858990;padding:0 4px;gap:1px;flex:none;height:32px}
+#bar:focus-within{border-color:#7498d0;box-shadow:0 0 0 2px #648acd1c}
+#bar svg{width:20px;height:20px;padding:3px;stroke-width:1.8}
+#bar button{width:16px;height:20px;padding:0;justify-content:center;font:10px "Segoe UI";border-radius:4px}
+#bar #cc{width:19px}#bar button.on{font-weight:bold}
 #bar button.on,.on{background:#dfebff;color:#2456a2}input{outline:0;flex:1;width:0;color:#282a30}#list{overflow:auto;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#969ba4 transparent}
 #list::-webkit-scrollbar{width:8px}#list::-webkit-scrollbar-track{background:transparent}#list::-webkit-scrollbar-thumb{background:#969ba4;border:2px solid #f8f9fb;border-radius:99px}#list::-webkit-scrollbar-thumb:hover{background:#767b84}
 .head{margin:15px 0 3px;font-size:13px;color:#767982;font-weight:600}.row{color:#50535b;gap:7px}.project{font-weight:550;color:#30333b}.child{padding-left:26px}
@@ -22,7 +25,7 @@ section{border-top:1px solid #e8e9ed;margin-top:22px}.options{display:flex;gap:5
 #current{padding:13px 16px;border-radius:10px;background:#f5f7fb;overflow-wrap:anywhere;margin:18px 0}#current strong{display:block;font-size:16px}#current small{display:block}
 #tip,#menu{position:fixed;z-index:2;box-shadow:0 6px 24px #151a2820,0 1px 3px #151a2810;background:white;padding:13px;border:1px solid #e6e6ea;border-radius:10px;width:min(300px,94vw);overflow-wrap:anywhere}
 #tip{pointer-events:none;color:#60636b}#tip b{display:block;color:#202228;margin:3px 0}#menu{width:190px;padding:5px;max-height:95vh;overflow:auto}hr{border:0;border-top:1px solid #eee}#msg{padding:6px 10px;color:#a34126;font-size:13px}#msg:empty,[hidden]{display:none!important}
-#toast{position:fixed;bottom:20px;left:15px;background:#242629;color:white;padding:7px 14px;border-radius:8px;z-index:5}mark{background:#ffe9a8;color:inherit}
+#toast{position:fixed;bottom:20px;left:15px;background:#242629;color:white;padding:7px 14px;border-radius:8px;z-index:5}mark{background:none;color:#2456a2;font-weight:700}
 @media(max-width:610px){body{display:block}aside{height:78vh;position:relative;border-bottom:1px solid #ddd}main{padding:24px}}
 .toolbar{display:flex;align-items:center;margin:13px 0 3px}.toolbar .head{margin:0;flex:1}.gear{padding:6px;color:#676c75}
 .badge{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;flex:none;background:var(--paint);color:white;box-shadow:inset 0 -2px 3px #0001}.badge svg{width:16px;height:16px;stroke-width:1.8}
@@ -217,13 +220,14 @@ button.moreRows.indent{margin-left:16px}
 .chatBody.compactNav:not(.railHidden)+.chatFoot{padding-left:82px;padding-right:14px}
 .chatBody.compactNav #turnTip{left:76px;width:min(310px,calc(100% - 84px))}
 @media(prefers-reduced-motion:reduce){.turnBar{transition:none!important}.turn.pulse .qCard{animation:none!important;border-color:#4e83d9}}
-#bulkPanel{margin:0 0 4px}
-.bulkTop{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:12px;color:#737984}.bulkTop strong{margin-left:9px;max-width:calc(100% - 9px);line-height:18px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bulkTop button{font-size:13px;height:24px;padding:0 9px;color:#252629;border-radius:5px;white-space:nowrap}.bulkTop button:hover{background:#ededee}
+#bulkPanel{flex:none;padding-left:9px;font-size:12px;color:#737984;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#menu button.danger{color:#c43636}
+#list .meta{max-width:74px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
 #menu button:disabled{opacity:.4;cursor:default}
 .selectMark{width:15px;height:15px;border:1.5px solid #a6b0bf;border-radius:4px;display:inline-block;flex:none;position:relative;background:white;box-sizing:border-box}
 .row.checked .selectMark{background:#2d6bd3;border-color:#2d6bd3}.row.checked .selectMark:after{content:"";position:absolute;left:3px;top:0;width:4px;height:8px;border:solid white;border-width:0 2px 2px 0;transform:rotate(45deg)}
-.row.selecting:hover{background:#edf1f6}.row.selecting.checked{background:#ebf3ff;box-shadow:inset 0 0 0 1px #a9c3e8}.row.selecting.checked.selected{background:#e3efff;box-shadow:inset 0 0 0 1px #8eb3e5}
+.row.selecting:hover{background:#edf1f6}
+.row.selecting>.stamp{padding-left:19px}
 .row.selecting .actions{display:none!important}
 .toolbar{position:relative}
 .pickBatch{position:absolute;top:4px;right:34px;width:26px;height:25px;padding:0;justify-content:center;color:#515761;opacity:0;pointer-events:none}
@@ -244,7 +248,7 @@ button.moreRows.indent{margin-left:16px}
 #list.batchView .head .label,#list.batchView .project .label{padding-right:0}
 .rsum-pill{display:inline-flex;align-items:center;gap:8px;font-size:12px;line-height:1;white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
 .rsum-item{display:inline-flex;align-items:center;gap:4px}
-.rsum-run{width:13px;height:13px;display:inline-block;flex:none;animation:spin .9s linear infinite}
+.rsum-run{width:13px;height:13px;display:inline-block;flex:none}
 .rsum-ico{width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .rsum-ico svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rsum-num{font-weight:650;font-size:12px}
@@ -265,7 +269,8 @@ button.moreRows.indent{margin-left:16px}
 .pp-row{padding-left:0}
 
 #settings{display:block;width:100%;height:100%;border:none;z-index:100}
-#list .head,#list .project{height:36px;margin:0;gap:5px;overflow:hidden}
+#list .head,#list .project{height:36px;margin:0;gap:5px;overflow:hidden;min-width:0;flex:1;font-size:14px;padding:0}
+#list .project{padding-left:8px}
 #list :is(.head,.project) .label{flex:0 0 auto;max-width:50%;padding:0}
 #list .row:not(.project){gap:4px;height:28px}
 #list .head>.label{color:#18191b}
@@ -275,26 +280,32 @@ button.moreRows.indent{margin-left:16px}
 #list .row.dated>.stamp{line-height:13px}
 #list .load-row{padding-left:10px}
 #list .load-row.child{padding-left:26px}
-#list .compact .rsum-pill{gap:3px}
 #list .truncated:after{content:'…'}
-#list :is(.toolbar,.projectWrap):hover .rsum-pill{visibility:hidden}
+#list :is(.toolbar,.projectWrap){display:flex;align-items:center;gap:5px;margin:0 0 2px;height:36px;padding-right:2px}
+#list :is(.newSession,.pickBatch,.gear){position:static;width:22px;height:22px;flex:none;justify-content:center;padding:0;gap:0}
+#list .gear{width:24px}
+#list .rsum-pill{gap:7px}
+#list .compact .rsum-pill{gap:3px}
+#list #msg{padding:0 9px;line-height:18px;color:#737984;font-size:12px}
+#split{height:12px;flex:none;cursor:row-resize;display:grid;place-items:center;touch-action:none;border-radius:5px}
+#split:hover{background:#e9ebef}
+#split:after{content:'';width:38px;height:3px;border-radius:2px;background:#969ba4}
+#nativeList{height:24%;overflow:auto;flex:none;border-top:1px solid #dddfe4}
 @keyframes spin{to{transform:rotate(360deg)}}
 </style>
 <aside>
 <nav></nav>
-<div id="bar"><button id="scope" title="搜索范围：全部会话">⌕⌄</button><input id="q" placeholder="搜索会话标题" aria-label="搜索会话标题" autocomplete="off"><button id="clear" hidden title="清除搜索条件">×</button><button id="cc" title="区分大小写">Cc</button><button id="word" title="全词匹配">W</button><button id="regex" title="使用正则表达式">.*</button></div>
-<div id="msg"></div>
-<div id="bulkPanel" hidden>
- <div class="bulkTop" title="右键打开批量菜单，Esc 退出"><strong id="bulkCount"></strong><button id="bulkDone">退出</button></div>
-</div>
+<div id="bar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5"/></svg><input id="q" placeholder="搜索会话标题" aria-label="搜索会话标题" autocomplete="off"><button id="clear" hidden title="清除搜索条件">×</button><button id="cc" title="区分大小写">Cc</button><button id="word" title="全词匹配">W</button><button id="regex" title="使用正则表达式">.*</button></div>
+<div id="bulkPanel" hidden tabindex="0" title="右键打开批量菜单，Esc 退出"></div>
 <div id="list"></div>
-<div id="nativeList" hidden style="height:24%;overflow:auto;border-top:1px solid #dddfe4" aria-label="原生项目和会话列表"></div>
+<div id="split" role="separator" aria-label="拖动调整会话分组高度"></div>
+<div id="nativeList" hidden aria-label="原生项目和会话列表"></div>
 </aside>
 <main>
-<header>OPENCODE DESKTOP　 /　 会话分组 · 交互原型</header>
+<header>OPENCODE DESKTOP　 /　 Session Manager · 交互原型</header>
 <h1>会话分组与搜索</h1>
-<p>在左侧选择会话，或将鼠标移到项目名称上，点击「＋」新建会话。这里使用示例数据，刷新页面即可重置。</p>
-<div class="options"><button id="settingsDemo">打开会话分组设置</button></div>
+<p>点击项目或「对话」旁的「＋」新建草稿。点击「模拟发送首条消息」转为正式会话。这里使用示例数据，刷新页面即可重置。</p>
+<div class="options"><button id="settingsDemo">打开会话管理设置</button></div>
 <p>右键项目可选择「文件资源管理器」「复制路径」或「关闭」。关闭仅影响示例，刷新可恢复。<a href="session-sidebar-review.md">阅读功能说明</a></p>
 <div id="current"></div>
 <section><h2>运行中、未读与对话分组</h2>
@@ -304,8 +315,8 @@ button.moreRows.indent{margin-left:16px}
 <p>设置页的「排序与显示」按分区管理，所有分区默认收起；点击分区标题展开设置，再次点击收起。说明页中的设置入口会自动展开并定位到对应分区。</p></section>
 <section><h2>批量管理会话</h2>
 <p>把鼠标移到「对话」「最近」「项目」「运行中」「未读」或任意项目名称上，点击悬停出现的「批量选择」图标，只在该分组内进入多选模式。每条会话前显示勾选框，点击整行即可勾选；进入时自动展开对应分组或项目，侧栏临时只显示该分组，避免同一会话在多个分组中重复出现。</p>
-<p>顶部显示已选数量和「退出」。右键打开批量菜单，全选或取消全选当前显示的会话、标为已读、标为未读、归档或删除。右键不会改变勾选。归档和删除前会提示确认数量。</p>
-<p>操作后可以继续选择。点击「退出」或按 Esc 恢复完整侧栏。多选模式隐藏搜索栏，暂停拖动和新建。</p></section>
+<p>搜索框下方显示已选数量。右键打开批量菜单，全选或取消全选当前显示的会话、标为已读、标为未读、归档或删除。右键不会改变勾选。归档和删除前会提示确认数量。点击「删除」下方分隔线后的「退出」，或按 Esc 退出批量选择。</p>
+<p>批量选择时仍可搜索，修改条件会取消不再匹配的勾选。全选只勾选当前范围内已展开的结果。退出后保留最新搜索条件。</p></section>
 <section><h2>会话内问题导航</h2>
 <p>参考 ZCode 的问题导航：每条提问对应左侧竖轨上的一根横杆。滚动正文时横杆自动跟随当前提问，悬停查看问答摘要，点击平滑跳到对应轮次并高亮提问。</p>
 <div class="options"><button id="chatDemo">打开会话视图</button><button id="navDemo">设置会话导航</button></div>
@@ -315,14 +326,14 @@ button.moreRows.indent{margin-left:16px}
 <div class="options"><button id="timeDemo">设置项目时间格式</button><button id="toggleDemo">隐藏项目时间行</button></div>
 <p>在各分组设置中勾选要显示的时间，拖动调整顺序。点击 Aa 隐藏或显示「创建」「更新」字样。搜索结果沿用所在分组的设置。</p></section>
 <section><h2>01　分组设置与运行状态</h2>
-<p>「项目」标题汇总所有项目中正在运行的会话，每个项目单独计数。「最近」只统计项目内的运行中和未读会话，不包含「对话」中的无项目会话。折叠或筛选不会改变计数。</p>
+<p>「项目」和「最近」汇总项目内会话及草稿。折叠和分页不影响计数，搜索时只统计匹配项。</p>
 <div class="options"><button id="countDemo">设置运行状态显示</button></div>
-<p>后台会话完成后，蓝点表示有新回复。打开会话即可清除未读标记，也可以右键手动切换已读和未读。</p>
+<p>后台会话完成后，绿色信封表示有新回复。打开会话即可清除未读标记，也可以右键手动切换已读和未读。</p>
 <div class="options"><button id="finishOther">模拟后台会话完成</button><button id="unreadDemo">设置未读分组</button></div>
 <p>点击分组右侧的设置按钮，可调整会话排序、优先排序、会话信息和时间格式。拖动项目名称可以调整项目顺序。</p>
 <p>置顶会话始终排在最前。设置页或齿轮菜单的「优先排序」默认勾选「运行中优先」「未读优先」「正在输入优先」，可让这些会话紧随其后，也可取消勾选或拖动调整先后顺序。</p>
 <div class="options"><button id="sortDemo">打开项目排序</button><button id="run"></button><button id="iconsDemo">设置项目图标</button></div>
-<p>会话开始运行时，标题右侧会显示计时器。运行结束后计时器自动隐藏，下次从零开始。更多选项见「主页 → 设置 → 会话分组」。</p></section>
+<p>运行时标题前显示水波图标，可在「排序与显示」中关闭动画。运行耗时显示在标题右侧，结束后未读会话可显示本次用时。</p></section>
 <section><h2>02　项目、最近与对话</h2>
 <p>点击项目名展开或收起会话。同一条会话可以同时出现在项目和「最近」中，在任一处改名或归档，另一处也会同步。</p>
 <p>「最近」只收录项目内的近期会话；未关联项目的会话统一显示在「对话」分组中，也能在「运行中」和「未读」里按状态查看。默认最近更新的排在前面，找不到旧会话时可直接搜索标题。</p>
@@ -330,14 +341,14 @@ button.moreRows.indent{margin-left:16px}
 <p id="rule"></p>
 <div class="options"><button id="reply">模拟当前会话收到回复</button><button id="reset">重置示例</button></div></section>
 <section><h2>03　快速筛选</h2>
-<p>输入标题关键词，点击放大镜选择搜索范围。结果保留分组，同一会话可以出现在多组，方向键按会话去重。按 Esc 返回分组列表。</p>
+<p>输入关键词搜索会话标题。结果保留分组，同一会话可以出现在多组，方向键按会话去重。悬停有结果的分组或项目，点击「☑」批量选择。</p>
 <div class="options"><button id="java">试搜 Java</button><button id="example">试搜 IDEA|JDK</button></div>
 <p>Cc 区分大小写，W 匹配完整单词，.* 使用正则表达式。用 ↑ ↓ 选择会话，按 Enter 打开。</p></section>
 <section><h2>04　悬停与右键</h2>
 <p>将鼠标移到会话上，可查看完整标题、项目、目录和时间。右键打开菜单，移到带箭头的选项上即可展开子菜单。原型支持重命名、置顶、隐藏、归档和删除，其余操作仅供预览。</p></section>
 <section><h2>05　显示与分页</h2>
 <p>运行中、未读、待处理、错误和正在输入图标可同时显示在标题前。汇总中的零值自动隐藏。默认每页 5 条，每个项目单独加载。点击「更多」追加一页；展开后出现「更少」，每次收起一页；「全部」展开剩余会话，全部显示后可继续「更少」或点击「回到首屏」。</p>
-<p>「正在输入」使用紫色铅笔图标，表示该会话的输入框里有尚未发送的文字或附件。它记录输入过内容的会话（包括没有打开的会话，状态保存在插件偏好中，重启后仍保留），默认勾选并同时显示在会话行和分组标题/项目行汇总中，不影响分组、排序和筛选；可在分组设置的「会话状态图标」中开关行图标，或在「显示顺序」里取消勾选汇总统计。</p>
+<p>草稿显示灰色铅笔，输入文字或添加附件后变为该组的「正在输入」颜色，切换会话后保留。正式会话的输入状态可跨重启保留，草稿按当前窗口的标签分别记录。可在分组设置中调整图标、汇总和优先排序。</p>
 <div class="options"><button id="inputDemo">切换当前会话的「正在输入」状态</button></div>
 <p>「隐藏原始的会话」开启后插件占满侧栏下方区域。关闭后可在分组下方查看原生项目和会话列表。</p></section>
 </main>
@@ -348,7 +359,7 @@ button.moreRows.indent{margin-left:16px}
 </section>
 <div id="fly" hidden></div>
 <div id="home" hidden></div>
-<iframe id="settings" hidden title="会话分组设置"></iframe>
+<iframe id="settings" hidden title="会话管理设置"></iframe>
 <dialog id="editor" aria-labelledby="editTitle"></dialog>
 <div id="tip" hidden></div><div id="menu" hidden></div><div id="toast" hidden role="status"></div>
 <script>
@@ -356,7 +367,7 @@ const $=id=>document.getElementById(id), esc=s=>String(s).replaceAll('&','&amp;'
 const paths=['M12 5H4v15h15v-8M10 14l1-4 9-9 3 3-9 9z','M3 7h18v14H3zM6 3h12','M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2','M2 19V5h7l3 3h9v3M2 19l4-8h17l-4 8H2','M14 3l7 7-3 1-5 5v4l-9-9h4l5-5zM9 15l-6 6','M5 5l14 14M19 5L5 19']
 const icon=i=>`<svg viewBox="0 0 24 24"><path d="${paths[i]}"/></svg>`
 let batchMode=false,batchScope=null,batchViewBefore;const batchSelected=new Set()
-let timer,toastTimer,drag,active=0,scope=0,focusIndex=0,results=[]
+let timer,toastTimer,drag,active=0,focusIndex=0,results=[]
 const clock=Date.now(),day=86400000
 const projects=['Default Project','OpenCode 插件','订单服务','新项目'],orders={p:[0,1,2,3],r:[]},closed=new Set(['p2','p3'])
 const data=['IDEA 数据库工具订阅限制','Multica 开发者智能体团队模式','Java 11 的 JavaScript 执行引擎','JDK 中 System.gc() 的执行流程','会话分组与搜索','侧栏主题适配','订单超时自动取消','Windows 环境变量配置','整理本周工作记录'].map((title,id)=>{
@@ -413,8 +424,11 @@ menu.onscroll=closeSub
 window.addEventListener('resize',hide)
 function popup(el,x,y){el.hidden=false;el.style.left=Math.max(4,Math.min(x,innerWidth-el.offsetWidth-6))+'px';el.style.top=Math.max(4,Math.min(y,innerHeight-el.offsetHeight-6))+'px'}
 function add(parent,html,fn,cls=''){let b=document.createElement('button');b.innerHTML=html;b.className=cls;b.onclick=fn;parent.append(b);return b}
-;['新建会话','主页','搜索会话','自动化'].forEach((name,i)=>add(document.querySelector('nav'),icon(i)+name,()=>i===1?showHome():notify('原生入口 · '+name)))
-$('scope').innerHTML=icon(2)+'⌄'
+;['新建会话','主页','搜索会话','自动化'].forEach((name,i)=>add(document.querySelector('nav'),icon(i)+name,()=>{
+ if(i===0)return createDemoSession(data[active].p)
+ if(i===1)return showHome()
+ notify('原生入口 · '+name)
+}))
 function openSub(b,items){
  clearTimeout(closeTimer)
  if(subOwner===b)return
@@ -433,6 +447,7 @@ function choose(items,x,y){
  const nested=Array.isArray(action)
  const b=add(menu,name,()=>{if(nested)openSub(b,action);else{hide();action()}})
  b.disabled=!!disabled
+ if(name==='删除'||name==='删除…')b.classList.add('danger')
  if(nested){
  b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-expanded','false')
  b.onmouseenter=()=>openSub(b,action)
@@ -441,9 +456,9 @@ function choose(items,x,y){
  }
  popup(menu,x,y)
 }
-const scopes=['全部会话','当前项目','未关联项目']
-$('scope').onclick=()=>choose(scopes.map((s,i)=>[(i===scope?'✓　':'　　')+s,()=>{scope=i;$('scope').title='搜索范围：'+s;$('scope').classList.toggle('on',!!i);q.focus();render()}]),16,q.getBoundingClientRect().bottom+7)
 function toggle(x){x.pin=!x.pin;render()}
+const draftWarning='\n关闭草稿会丢失未发送的文字和附件，此操作无法撤销。'
+function confirmClose(ids){return !ids.some(id=>data[id].draft)||confirm('关闭所选标签页？'+draftWarning)}
 function remove(x,kind){x.removed=kind;render();notify(kind+' · '+x.title)}
 function context(e,x,key){
  e.preventDefault()
@@ -452,18 +467,20 @@ function context(e,x,key){
    const ids=rangeFor(key).filtered.filter(id=>data[id].p===x.p)
    const pos=ids.indexOf(x.id)
    if(pos<0)return
-   ids.forEach((id,i)=>{if(which==='close'?i===pos:which==='others'?i!==pos:i>pos)data[id].removed='已关闭'})
+   const targets=ids.filter((id,i)=>which==='close'?i===pos:which==='others'?i!==pos:i>pos)
+   if(!confirmClose(targets))return
+   targets.forEach(id=>data[id].removed='已关闭')
    render()
  }
  const entries=names=>names.map(n=>[n,demo])
  choose([
- ['重命名',()=>{let t=prompt('重命名会话',x.title);if(t?.trim())x.title=t.trim();render()}],
+ [x.draft?'重命名（仅当前草稿）':'重命名',()=>{let t=prompt('重命名会话',x.title);if(t?.trim())x.title=t.trim();render()}],
  [x.pin?'取消置顶':'置顶',()=>toggle(x)],
  [x.unread?'标记为已读':'标记为未读',()=>{x.unread=!x.unread;render()}],[],
- ['复制',entries(['会话 ID','会话标题',...(x.p<0?[]:['关联项目 ID'])])],[],
+ ['复制',entries([...(x.draft?[]:['会话 ID']),'会话标题',...(x.p<0?[]:['关联项目 ID'])])],[],
  ['关闭标签页',()=>close('close')],['关闭其他标签页',()=>close('others')],['关闭下方标签页',()=>close('below')],
- ['隐藏',[['收到回复前隐藏',()=>remove(x,'已隐藏')],['归档',()=>remove(x,'已归档')]]],[],
- ['删除…',()=>{if(confirm('删除示例会话“'+x.title+'”？'))remove(x,'已删除')}]
+ ...(x.draft?[]:[['隐藏',[['收到回复前隐藏',()=>remove(x,'已隐藏')],['归档',()=>remove(x,'已归档')]]]]),[],
+ ['删除…',()=>{if(confirm('删除示例会话“'+x.title+'”？'+(x.draft?draftWarning:'')))remove(x,'已删除')}]
  ],e.clientX,e.clientY)
  e.currentTarget.classList.add('contextTarget')
 }
@@ -491,6 +508,7 @@ function movable(b,key,id){
    e.preventDefault()
    if(!drag||!b.matches('.before,.after'))return
    if(cross()){
+     if(data[drag.id].draft)return notify('请先发送首条消息，再将会话移到其他项目。')
      const dest=key==='p'?id:Number(key.slice(1))
      if(!moved&&!confirm('移动示例会话到 '+projects[dest]+'？后续在目标目录中工作。'))return
      moved=true;orders[drag.key]=orders[drag.key].filter(i=>i!==drag.id)
@@ -590,7 +608,7 @@ function showHome(show=true){
  }}
  input.oninput()
 }
-const pluginPage='会话分组'
+const pluginPage='会话管理'
 
 let panel,config,search=null
 const searchClosed=new Set()
@@ -691,7 +709,7 @@ function showOptions(key,b){
  if(key!=='running')fields.unreadDuration='显示上次回复耗时'
  if(key!=='unread')fields.duration='运行中显示耗时'
  items.push(['会话信息',Object.entries(fields).map(([k,n])=>choice(n,c[k],()=>c[k]=!c[k]))],
- ['时间显示格式',formats.map((n,i)=>choice(n,c.format===i,()=>c.format=i))],[],['会话分组设置…',()=>openSettings('display',key)])
+ ['时间显示格式',formats.map((n,i)=>choice(n,c.format===i,()=>c.format=i))],[],['会话管理设置…',()=>openSettings('display',key)])
  if(key==='projects')items.push(...['展开','折叠'].map((n,i)=>[n+'所有项目',()=>{orders.p.forEach(j=>closed[i?'add':'delete']('p'+j));render()}]))
  items.push([],['恢复此分组的默认设置',()=>{clearOrder(key);config[key]=panel.defaultConfig(key);render()}])
  choose(items,rect.right,rect.bottom)
@@ -723,7 +741,7 @@ function finishDemo(x){
  render()
 }
 $('finishOther').onclick=()=>{
- const others=data.filter(x=>x.id!==active&&(!x.removed||x.removed==='已隐藏'))
+ const others=data.filter(x=>!x.draft&&x.id!==active&&(!x.removed||x.removed==='已隐藏'))
  const x=others.find(x=>x.started)||others.find(x=>!x.unread)||others[0]
  if(!x)return notify('没有其他可用会话')
  finishDemo(x);notify('后台运行完成 · '+x.title)
@@ -744,7 +762,13 @@ setInterval(()=>{
  document.querySelectorAll('.elapsed').forEach(el=>el.textContent=elapsed(data[el.dataset.id]))
  document.querySelectorAll('.stamp').forEach(updateStamp)
 },1000)
-$('run').onclick=()=>{const x=data[active];if(x.removed)return notify('请先选择可用会话');if(x.started)return finishDemo(x);delete x.lastDuration;x.unread=false;x.started=Date.now();render()}
+$('run').onclick=()=>{
+ const x=data[active]
+ if(x.removed)return notify('请先选择可用会话')
+ if(x.started)return finishDemo(x)
+ if(x.draft){delete x.draft;x.updated=Date.now()}
+ delete x.lastDuration;x.input=false;x.unread=false;x.started=Date.now();render()
+}
 function sorted(a,cfg,index){
  const field=cfg.sort<3?'created':'updated'
  return a.filter(i=>!data[i].removed).sort((i,j)=>{
@@ -782,7 +806,7 @@ function listRange(k,title,projectId){
  for(const id of visible){
    const t=data[id].title,m=search?.re.exec(t)
    const b=row(id,k,m?esc(t.slice(0,m.index))+'<mark>'+esc(m[0])+'</mark>'+esc(t.slice(m.index+m[0].length)):undefined)
-   if(search&&!results.some(n=>n.dataset.sessionId===String(id)))results.push(b)
+   if(search&&!batchMode&&!results.some(n=>n.dataset.sessionId===String(id)))results.push(b)
  }
  if(!search&&!filtered.length)list.insertAdjacentHTML('beforeend','<small class="child">暂无会话</small>')
  if(search||filtered.length<=size)return
@@ -803,17 +827,19 @@ function row(id,key,label){
  const status=key!=='unread'&&x.started&&cfg.duration?`<span class="elapsed" data-id="${id}">${elapsed(x)}</span>`:''
  const icons=panel.sessionIcons(cfgKeyForList(key),cfg,{...x,busy:!!x.started})
  const mark=batchMode?'<span class="selectMark" aria-hidden="true"></span>':''
- let b=add(list,mark+icons+`<span class="label">${label??esc(x.title)}</span>`+(x.pin?icon(5):'')+status+(search?`<span class="meta">${project(x)}</span>`:'')+`<span class="actions"><span title="${x.pin?'取消置顶':'置顶'}">${icon(5)}</span><span title="收到回复前隐藏">${icon(6)}</span></span>`,()=>batchMode?toggleBatch(id):openDemoSession(id),'row'+(child?' child':'')+(selected?' selected':'')+(batchMode?' selecting':'')+(checked?' checked':''))
+ const detail=search?`<span class="meta">${esc(project(x))}</span>`:''
+ const actions=`<span class="actions"><span title="${x.pin?'取消置顶':'置顶'}">${icon(5)}</span><span title="${x.draft?'关闭标签页':'收到回复前隐藏'}">${icon(6)}</span></span>`
+ const content=mark+icons+(x.pin?icon(5):'')+`<span class="label">${label??esc(x.title)}</span>`+detail+(x.draft?'<small>草稿</small>':status)+actions
+ let b=add(list,content,()=>batchMode?toggleBatch(id):openDemoSession(id),'row'+(child?' child':'')+(selected&&(!search||batchMode)?' selected':'')+(batchMode?' selecting':'')+(checked?' checked':''))
  b.dataset.sessionId=String(id)
  if(batchMode)b.setAttribute('aria-pressed',String(checked))
  const showCompleted=cfg.unreadDuration&&!x.started&&x.unread&&Number.isFinite(x.lastDuration)
- let lastMark=b.querySelector('.label')
  if(x.unread)b.classList.add('unreadTitle')
  if(showCompleted){
  const done=document.createElement('span');done.className='completedDuration';done.dataset.id=id
  done.textContent=`用时 ${formatDuration(x.lastDuration)}`
  done.title=`本次运行用时 ${formatDuration(x.lastDuration)}`
- lastMark.after(done)
+ b.querySelector('.actions').before(done)
  }
  if(cfg.line&&(cfg.created||cfg.updated)){
  const stamp=document.createElement('span')
@@ -822,7 +848,8 @@ function row(id,key,label){
  updateStamp(stamp);b.classList.add('dated');b.append(stamp)
  }
  const [pin,close]=b.querySelectorAll('.actions span')
- pin.onclick=e=>{e.stopPropagation();toggle(x)};close.onclick=e=>{e.stopPropagation();remove(x,'已隐藏')}
+ pin.onclick=e=>{e.stopPropagation();toggle(x)}
+ close.onclick=e=>{e.stopPropagation();if(confirmClose([id]))remove(x,x.draft?'已关闭':'已隐藏')}
  b.oncontextmenu=e=>{if(batchMode){e.preventDefault();return}context(e,x,key)}
  b.onmouseenter=()=>{if(drag||!menu.hidden||!fly.hidden)return;clearTimeout(timer);timer=setTimeout(()=>{
  tip.innerHTML=`${project(x)}<b>${esc(x.title)}</b>${path(x)}<hr>创建时间　${time(x.created)}<br>最近更新　${time(x.updated)}`
@@ -832,32 +859,25 @@ function row(id,key,label){
  return b
 }
 function createDemoSession(p){
- const id=data.length,now=Date.now(),key='p'+p
- data.push({id,p,title:'新会话',created:now,updated:now})
- ;(orders[key]??=[]).unshift(id)
+ const id=data.length,now=Date.now(),key=p<0?'chats':'p'+p
+ data.push({id,p,draft:true,title:'新会话',created:now,updated:now})
+ if(p>=0){(orders[key]??=[]).unshift(id);closed.delete('projects')}
  orders.r.unshift(id);closed.delete(key);active=id
  if(manual[key])manual[key].unshift(id)
  if(!rangeFor(key).visible.includes(id))expandedLists.add(key)
  if(!$('home').hidden)showHome(false)
  render()
- list.querySelector('.child.selected')?.scrollIntoView({block:'nearest'})
- notify('已在 '+projects[p]+' 新建示例会话')
+ list.querySelector('.row.selected')?.scrollIntoView({block:'nearest'})
+ notify('已在 '+(projects[p]??'对话')+' 新建草稿')
 }
 function createDemoChat(){
- const id=data.length,now=Date.now()
- data.push({id,p:-1,title:'新对话',created:now,updated:now})
- orders.r.unshift(id);closed.delete('chats');active=id
- if(!rangeFor('chats').visible.includes(id))expandedLists.add('chats')
- if(!$('home').hidden)showHome(false)
- render()
- list.querySelector('.row.selected')?.scrollIntoView({block:'nearest'})
- notify('已在对话中新建示例会话')
+ createDemoSession(-1)
 }
 function shownProjects(){
  return orders.p.filter(i=>!directoryHidden(demoProjects[i].dir)&&(config.projects.showEmptyProjects&&!search||listBaseIds('p'+i).some(id=>!search||search.ids.has(id))))
 }
 function group(key,title,count,projectId){
- const folds=search?searchClosed:closed,fold=folds.has(key),isProject=projectId!=null
+ const folds=batchMode?batchClosed:search?searchClosed:closed,fold=folds.has(key),isProject=projectId!=null
  const parent=document.createElement('div')
  parent.className=isProject?'projectWrap':'toolbar'+(key==='chats'?' chatToolbar':'');list.append(parent)
 
@@ -868,6 +888,20 @@ function group(key,title,count,projectId){
  const summary=panel.summaryPillHtml(isProject?'project-summary':'header-summary',isProject?config.projects:config[key],counts)
  const b=add(parent,`<span class="arrow">›</span>${isProject?badge(projectId):''}<span class="label">${title}</span>${summary}`,()=>{fold?folds.delete(key):folds.add(key);render()},(isProject?'row project':'head')+(fold?' fold':''))
 
+ if(!batchMode){
+   if(!search&&(isProject||key==='chats')){
+     const plus=add(parent,'＋',isProject?()=>createDemoSession(projectId):createDemoChat,'newSession')
+     plus.title='新建会话';plus.setAttribute('aria-label','在 '+title+' 新建会话')
+   }
+   if(!search||ids.length){
+     const pick=add(parent,'☑',()=>startBatch(key),'pickBatch')
+     pick.title='批量选择';pick.setAttribute('aria-label',title+' · 批量选择')
+   }
+   if(!search&&!isProject){
+     const gear=add(parent,'⚙',e=>showOptions(key,e.currentTarget),'gear')
+     gear.title=title+'分组设置';gear.setAttribute('aria-label',gear.title)
+   }
+ }
  const stats=b.querySelector('.rsum-pill')
  if(stats){
    if(stats.scrollWidth>stats.clientWidth){
@@ -890,46 +924,38 @@ function group(key,title,count,projectId){
    choose([['文件资源管理器',()=>notify('示例目录：'+dir)],[],['复制路径',async()=>{
      try{await navigator.clipboard.writeText(dir);notify('已复制项目路径')}catch{prompt('请复制项目路径',dir)}
    }],[],['关闭',()=>{
+     if(!confirmClose(listBaseIds(key)))return
      orders.p=orders.p.filter(i=>i!==projectId)
      data.forEach(x=>{if(x.p===projectId)x.removed='已关闭'})
      render()
    }]],e.clientX,e.clientY)
  }
- const batchIcon='<svg viewBox="0 0 24 24"><path d="M4 6l1.5 1.5L8 5M11 7h9M4 12l1.5 1.5L8 11M11 13h9M4 18l1.5 1.5L8 17M11 19h9"/></svg>'
- if(!isProject&&!batchMode&&!search){
- const gear=add(parent,icon(7),e=>showOptions(key,e.currentTarget),'gear');gear.title=title+'分组设置';gear.setAttribute('aria-label',gear.title);movableSection(b,key)
- if(key==='chats'){
- const plus=add(parent,'<svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>',createDemoChat,'newSession')
- plus.title='新建对话';plus.setAttribute('aria-label','新建对话')
- }
- const pick=add(parent,batchIcon,()=>startBatch(key),'pickBatch')
- pick.title='批量选择';pick.setAttribute('aria-label',title+' · 批量选择')
- }
  b.setAttribute('aria-expanded',!fold)
- if(isProject&&!batchMode&&!search){
- movable(b,'p',projectId)
- const plus=add(parent,'<svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>',()=>createDemoSession(projectId),'newSession')
- plus.title='新建会话';plus.setAttribute('aria-label','在 '+title+' 新建会话')
- const pick=add(parent,batchIcon,()=>startBatch('p'+projectId),'pickBatch')
- pick.title='批量选择';pick.setAttribute('aria-label',title+' · 批量选择')
- }
+ if(!batchMode&&!search)isProject?movable(b,'p',projectId):movableSection(b,key)
  return !fold
 }
 function toggleBatch(id){
  hide();batchSelected.has(id)?batchSelected.delete(id):batchSelected.add(id)
  const y=list.scrollTop;render();list.scrollTop=y
 }
-function batchIds(){return [...batchSelected].filter(id=>visibleSession(data[id]))}
+const batchClosed=new Set()
+function matchingBatchIds(){
+ const key=['projects','recent'].includes(batchScope)?'r':batchScope
+ return listBaseIds(key).filter(id=>!search||search.ids.has(id))
+}
+function batchIds(){return matchingBatchIds().filter(id=>batchSelected.has(id))}
 function batchScopeLabel(scope=batchScope){
  if(!scope)return ''
  if(/^p\d+$/.test(scope))return projects[Number(scope.slice(1))]||'项目'
  return sidebarGroupLabels[scope]||''
 }
 function syncBatchUi(){
- for(const id of [...batchSelected])if(!visibleSession(data[id]))batchSelected.delete(id)
- $('bar').hidden=batchMode;$('bulkPanel').hidden=!batchMode;list.classList.toggle('batchView',batchMode)
+ $('bulkPanel').hidden=!batchMode;list.classList.toggle('batchView',batchMode)
  if(!batchMode)return
- $('bulkCount').textContent=`${batchScopeLabel()} · 已选 ${batchSelected.size} 个会话`
+ // Filtering removes checks permanently for this batch. Folding only hides rows.
+ const allowed=new Set(matchingBatchIds())
+ for(const id of batchSelected)if(!allowed.has(id))batchSelected.delete(id)
+ $('bulkPanel').textContent=`${batchScopeLabel()} · 已选 ${batchSelected.size} 个会话`
 }
 function visibleBatchIds(){
  return [...new Set([...list.querySelectorAll('.row.selecting')].map(el=>Number(el.dataset.sessionId)))]
@@ -937,26 +963,25 @@ function visibleBatchIds(){
 function batchMenu(e){
  if(!batchMode)return
  e.preventDefault()
- const ids=visibleBatchIds(),all=ids.length&&ids.every(id=>batchSelected.has(id)),empty=!batchSelected.size
+ const ids=visibleBatchIds(),all=ids.length&&ids.every(id=>batchSelected.has(id)),empty=!batchSelected.size,draft=hasDraft()
  choose([[all?'取消全选':'全选',batchSelectAll,!ids.length],[],
    ['标为已读',()=>batchMark(false),empty],['标为未读',()=>batchMark(true),empty],
-   ['归档',()=>batchRemove('已归档'),empty],['删除',()=>batchRemove('已删除'),empty]],e.clientX,e.clientY)
+   [draft?'归档（草稿需先发送）':'归档',()=>batchRemove('已归档'),empty||draft],
+   ['删除',()=>batchRemove('已删除'),empty],[],['退出',exitBatch]],e.clientX,e.clientY)
 }
+function hasDraft(){return batchIds().some(id=>data[id].draft)}
 function startBatch(scope){
- batchViewBefore={folded:[...closed],pages:{...pages},expanded:[...expandedLists],y:list.scrollTop}
+ batchViewBefore={pages:{...pages},expanded:[...expandedLists],y:list.scrollTop,filter:search?.filter}
  hide();batchMode=true;batchScope=scope;batchSelected.clear()
- if(scope==='projects'){closed.delete('projects');orders.p.forEach(i=>closed.delete('p'+i))}
- else if(scope.startsWith('p')){closed.delete('projects');closed.delete(scope)}
- else closed.delete(scope)
- render();list.scrollTop=0
+ batchClosed.clear();render();list.scrollTop=0;$('bulkPanel').focus()
 }
 function exitBatch(){
  if(!batchMode)return
  batchMode=false;batchScope=null;batchSelected.clear()
- closed.clear();batchViewBefore.folded.forEach(k=>closed.add(k))
  for(const k in pages)delete pages[k];Object.assign(pages,batchViewBefore.pages)
  expandedLists.clear();batchViewBefore.expanded.forEach(k=>expandedLists.add(k))
- render();list.scrollTop=batchViewBefore.y;batchViewBefore=null
+ // Keep the latest query; the saved scroll offset only makes sense for the original results.
+ render();list.scrollTop=batchViewBefore.filter===search?.filter?batchViewBefore.y:0;batchViewBefore=null
 }
 function batchSelectAll(){
  const y=list.scrollTop
@@ -973,30 +998,74 @@ function batchMark(unread){
 function batchRemove(kind){
  const ids=batchIds();if(!ids.length)return notify('请先选择会话')
  const question=kind==='已归档'?`归档选中的 ${ids.length} 个会话？归档后将不再显示在会话列表中。`:`删除选中的 ${ids.length} 个会话？此操作无法撤销。`
- if(!confirm(question))return
+ if(!confirm(question+(hasDraft()?draftWarning:'')))return
  for(const id of ids)data[id].removed=kind
  batchSelected.clear();render();notify(`${kind==='已删除'?'已删除':'已归档'} ${ids.length} 个会话`)
 }
+function updateSearch(){
+ const filter=q.value?JSON.stringify([q.value,on('regex'),on('cc'),on('word')]):''
+ if(filter!==(search?.filter||'')){
+   focusIndex=0;searchClosed.clear();batchClosed.clear();list.scrollTop=0
+ }
+ $('clear').hidden=!filter
+ search=null
+ if(!filter)return
+ let re,error
+ try{
+   let s=on('regex')?q.value:q.value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
+   if(on('word'))s='(?<![a-zA-Z0-9_])(?:'+s+')(?![a-zA-Z0-9_])'
+   re=new RegExp(s,on('cc')?'u':'iu')
+ }catch{error='正则表达式无效，请检查括号或转义。'}
+ const ids=new Set(re?recent().filter(i=>visibleSession(data[i])&&re.test(data[i].title)):[])
+ search={ids,re,filter}
+ const msg=document.createElement('div');msg.id='msg'
+ msg.textContent=error||(batchMode?batchScopeLabel()+' · '+matchingBatchIds().length:'全部会话 · '+ids.size)
+ list.append(msg)
+}
+// 原生列表至少留出 72 px，插件区域在小窗口内优先保留搜索和计数行。
+const split=$('split'),nativeList=$('nativeList')
+let splitStart=null
+function resizeNative(height){
+ const space=split.offsetHeight+list.offsetHeight+nativeList.offsetHeight
+ const max=Math.max(0,space-80)
+ nativeList.style.height=Math.min(max,Math.max(72,height))+'px'
+}
+split.onpointerdown=e=>{
+ if(e.button!==0)return
+ splitStart={y:e.clientY,height:nativeList.offsetHeight}
+ split.setPointerCapture(e.pointerId)
+}
+split.onpointermove=e=>{
+ if(!splitStart)return
+ const delta=splitStart.y-e.clientY
+ if(panel.state.hideNative){
+   if(delta<=4)return
+   panel.state.hideNative=false;render()
+ }
+ resizeNative(splitStart.height+delta)
+}
+split.onlostpointercapture=()=>{splitStart=null}
+window.addEventListener('resize',()=>{if(!nativeList.hidden)resizeNative(nativeList.offsetHeight)})
 function render(){
  hide();list.replaceChildren();results=[];const x=data[active]
- const native=$('nativeList')
- native.hidden=panel.state.hideNative
- native.replaceChildren()
- if(!native.hidden){
-   native.innerHTML='<div class="head">项目</div>'
+ nativeList.hidden=panel.state.hideNative
+ nativeList.replaceChildren()
+ if(!nativeList.hidden){
+   nativeList.innerHTML='<div class="head">项目</div>'
    projects.forEach((name,i)=>{
      const group=document.createElement('details')
      group.innerHTML=`<summary class="row">${badge(i)} ${esc(name)}</summary>`
      for(const row of data.filter(r=>r.p===i&&!r.removed))add(group,esc(row.title),()=>openDemoSession(row.id),'row child')
-     native.append(group)
+     nativeList.append(group)
    })
  }
  $('current').innerHTML=`<small>当前会话　/　${project(x)}</small><strong>${esc(x.title)}</strong><small>${x.removed??'更新于 '+time(x.updated)}</small>`
- $('run').textContent=x.started?'结束当前运行':'运行当前会话'
+ $('run').textContent=x.draft?'模拟发送首条消息':x.started?'结束当前运行':'运行当前会话'
  $('toggleDemo').textContent=(config.projects.line?'隐藏':'显示')+'项目内的会话时间'
  const priorityText=key=>config[key].priority.length?'优先 '+config[key].priority.map(item=>priorityNames[item]).join(' → ')+'；':''
  $('rule').textContent='项目内：'+priorityText('projects')+sortNames[config.projects.sort]+'　/　最近：'+priorityText('recent')+sortNames[config.recent.sort]
- $('msg').textContent='';$('clear').hidden=!q.value&&!scope
+ updateSearch()
+ syncBatchUi()
  if(batchMode){
  if(batchScope==='projects'){
  if(group('projects','项目',shownProjects().length))shownProjects().forEach(i=>listRange('p'+i,projects[i],i))
@@ -1004,23 +1073,8 @@ function render(){
  const i=Number(batchScope.slice(1));listRange(batchScope,projects[i],i)
  }else if(batchScope==='recent')listRange('r','最近')
  else if(batchScope)listRange(batchScope,sidebarGroupLabels[batchScope])
- syncBatchUi();return
+ return
  }
-
- const wasSearching=search
- search=null
- if(q.value||scope){
- let re
- try{let s=on('regex')?q.value:q.value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
- if(s&&on('word'))s='(?<![a-zA-Z0-9_])(?:'+s+')(?![a-zA-Z0-9_])'
- re=new RegExp(s,on('cc')?'u':'iu')}catch{$('msg').textContent='正则表达式无效，请检查括号或转义。';return}
- const matches=recent().filter(i=>visibleSession(data[i])&&(!scope||(scope===1?x.p>=0&&data[i].p===x.p:data[i].p<0))&&re.test(data[i].title))
-
- const filter=JSON.stringify([q.value,scope,on('regex'),on('cc'),on('word')])
- if(wasSearching?.filter!==filter)searchClosed.clear()
- $('msg').textContent=scope===1&&x.p<0?'当前会话未关联项目，请切换到全部会话':scopes[scope]+' · '+matches.length
- search={ids:new Set(matches),re,filter}
- }else searchClosed.clear()
  for(const section of sidebarGroupPrefs.order){
  if(section==='running'||section==='unread'){
  if(!sidebarGroupPrefs[section])continue
@@ -1035,19 +1089,22 @@ function render(){
  listRange('chats','对话')
  }
  }
-
-
- syncBatchUi()
+ highlightResult()
 }
-$('bulkDone').onclick=exitBatch
+function highlightResult(){
+ // Keyboard navigation visits each session once, even when several groups show it.
+ if(!search||batchMode)return
+ if(focusIndex>=results.length)focusIndex=0
+ const id=results[focusIndex]?.dataset.sessionId
+ for(const row of list.querySelectorAll('[data-session-id]'))row.classList.toggle('selected',row.dataset.sessionId===id)
+}
 list.oncontextmenu=$('bulkPanel').oncontextmenu=batchMenu
 for(const id of ['cc','word','regex'])$(id).onclick=()=>{$(id).classList.toggle('on');q.focus();render()}
 q.oninput=()=>{focusIndex=0;render()}
 q.onkeydown=e=>{if(e.isComposing||!results.length)return
  if(e.key==='Enter')results[focusIndex]?.click()
- if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();focusIndex=(focusIndex+(e.key==='ArrowDown'?1:-1)+results.length)%results.length;results[focusIndex].focus();results[focusIndex].scrollIntoView({block:'nearest'})}}
-list.onkeydown=e=>{if(results.length&&['ArrowDown','ArrowUp'].includes(e.key)){focusIndex=results.indexOf(e.target);q.onkeydown(e)}}
-$('clear').onclick=()=>{q.value='';scope=0;$('scope').classList.remove('on');$('scope').title='搜索范围：全部会话';render();q.focus()}
+ if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();focusIndex=(focusIndex+(e.key==='ArrowDown'?1:-1)+results.length)%results.length;highlightResult();results[focusIndex].scrollIntoView({block:'nearest'})}}
+$('clear').onclick=()=>{q.value='';for(const id of ['cc','word','regex'])$(id).classList.remove('on');render();q.focus()}
 document.onkeydown=e=>{
  if(e.key==='Escape'&&batchMode&&$('settings').hidden&&menu.hidden){exitBatch();return}
  if(!subMenu.hidden&&['Escape','ArrowLeft'].includes(e.key)){subOwner.focus({preventScroll:true});closeSub();return}
@@ -1066,7 +1123,7 @@ const navTurns=[
  {time:'14:34',q:'右键菜单沿用原生风格，二级菜单鼠标移上去就要展开。',a:'菜单按会话操作、复制、标签页、隐藏和删除分组，行高、圆角和阴影参考 Desktop 原生菜单。\n\n带箭头的选项在指针移入时展开子菜单，父菜单保持高亮，右侧空间不足时自动向左展开。'},
  {time:'14:43',q:'鼠标悬停在会话上显示哪些信息比较合适？',a:'显示项目、完整标题、工作目录、创建时间和最近更新时间，足够判断这是哪一次会话。\n\n标题较长时在列表里省略，只在悬停卡片中完整展示，避免侧栏拥挤。'},
  {time:'14:52',q:'再加一个按创建时间、更新时间排序的设置。',a:'可按创建或更新时间升序、降序排列。默认最近更新在前。\n\n选择时间排序会清除该组会话的拖动顺序。'},
- {time:'15:04',q:'运行中的会话显示本次运行耗时，结束后自动隐藏。',a:'旋转图标在标题前，运行计时器在标题右侧，每秒更新一次，超过一小时显示小时、分钟和秒。\n\n流式输出和收到回复都不会重置开始时间，只有真正结束并重新开始才归零。'},
+ {time:'15:04',q:'运行中的会话显示本次运行耗时，结束后自动隐藏。',a:'水波图标在标题前，运行计时器在标题右侧，每秒更新一次，超过一小时显示小时、分钟和秒。\n\n流式输出和收到回复都不会重置开始时间，只有真正结束并重新开始才归零。'},
  {time:'15:15',q:'未读会话也保留本次运行耗时，打开后隐藏，这个单独配置。',a:'后台运行完成时记录最终耗时，未读会话标题右侧显示「用时 01:23」，已读后隐藏，不再继续计时。\n\n实时计时和未读完成耗时使用两个独立开关，可以按项目内会话和最近分别配置。'},
  {time:'15:27',q:'项目图标支持首字母和自定义图案，另外加一个颜色选择器。',a:'图标编辑框提供首字母和数十种线性图案，并支持预设调色板和 HEX 输入。\n\n文字颜色根据底色亮度自动选择黑色或白色，保证不同颜色下都清晰可读。'},
  {time:'15:36',q:'项目图标可以跟随全局，也要能按项目单独覆盖。',a:'每个项目可以选择跟随全局、始终显示首字母或始终隐藏，隐藏时保留纯色底块。\n\n自定义图案拥有更高优先级，恢复默认图标不会改动该项目自己的首字母策略。'},
@@ -1147,7 +1204,7 @@ function showTurnTip(index,bar){
  const turn=navTurns[index],br=bar.getBoundingClientRect(),wr=body.getBoundingClientRect(),rr=rail.getBoundingClientRect()
  const showAnswer=navConfig.preview==='qa'
  const answer=showAnswer?`<div class="tipRule"></div><strong>回答</strong>`+(turn.completed?`<p class="tipA">${esc(clipPreview(turn.a))}</p>`:`<p class="tipA typing">助手正在回复…</p>`):''
- tip.innerHTML=`<small>第 ${index+1} 问 · ${turn.time}</small><strong>提问</strong><p class="tipQ">${esc(clipPreview(turn.q))}</p>${answer}`
+ tip.innerHTML=`<small>第 ${index+1}${navConfig.total?'/'+navTurns.length:''} 问 · ${turn.time}</small><strong>提问</strong><p class="tipQ">${esc(clipPreview(turn.q))}</p>${answer}`
  tip.hidden=false
  tip.style.left=(rr.right-wr.left+10)+'px'
  const top=Math.max(10,Math.min(br.top-wr.top+br.height/2-tip.offsetHeight/2,wr.height-tip.offsetHeight-10))
@@ -1287,7 +1344,7 @@ button{cursor:pointer}
 .group-acc-title{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0;font-size:15px;font-weight:700}
 .rsum-pill{display:inline-flex;align-items:center;gap:8px;font-size:12px;line-height:1;white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
 .rsum-item{display:inline-flex;align-items:center;gap:4px}
-.rsum-run{width:13px;height:13px;display:inline-block;flex:none;animation:spin .9s linear infinite}
+.rsum-run{width:13px;height:13px;display:inline-block;flex:none}
 .rsum-ico{width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .rsum-ico svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rsum-num{font-weight:650;font-size:12px}
@@ -1404,6 +1461,9 @@ button{cursor:pointer}
 .color-fields input:invalid{border-color:#c53448}
 .color-fields input:focus-visible{outline:2px solid #3059df}
 .color-panel small{color:#b42338}
+.color-samples{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:#737984}
+.color-samples span{width:100%}
+.color-samples button{width:23px;height:23px;border:1px solid #0002;border-radius:6px;padding:0}
 .check-inline,.inline-switch{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#3a4049;cursor:pointer;padding:3px 5px;border-radius:6px;white-space:nowrap;min-height:28px}
 .check-inline:hover{background:#f4f5f7}
 .check-inline input{appearance:none;width:15px;height:15px;border:1.5px solid #b8bfc9;border-radius:4px;margin:0;background:#fff;cursor:pointer;position:relative;flex:none}
@@ -1734,8 +1794,8 @@ table.map{width:100%;border-collapse:collapse;font-size:12.5px;min-width:760px}
 <header class="proto-bar">
   <div class="proto-brand">
     <span class="mark" id="barMark"></span>
-    <span>会话分组设置</span>
-    <small>会话分组 · OpenCode Desktop 插件</small>
+    <span>会话管理设置</span>
+    <small>Session Manager · OpenCode Desktop 插件</small>
 <button class="proto-reset" onclick="parent.backToApp()">← 返回侧栏</button>
   </div>
   <button type="button" class="proto-reset" id="resetDemo"><span>重置演示</span></button>
@@ -1755,11 +1815,11 @@ table.map{width:100%;border-collapse:collapse;font-size:12.5px;min-width:760px}
     <main class="host-main" id="mainScroll">
       <div class="page">
         <div class="page-head">
-          <h1>会话分组</h1>
+          <h1>会话管理</h1>
           <p>调整侧栏排序与显示、项目图标，以及会话内的问题导航。</p>
         </div>
 
-        <nav class="top-tabs" role="tablist" aria-label="会话分组设置">
+        <nav class="top-tabs" role="tablist" aria-label="会话管理设置">
           <button type="button" class="top-tab" role="tab" data-tab="display" aria-selected="true">排序与显示</button>
           <button type="button" class="top-tab" role="tab" data-tab="icons" aria-selected="false">项目图标</button>
           <button type="button" class="top-tab" role="tab" data-tab="nav" aria-selected="false">会话导航</button>
@@ -1975,12 +2035,13 @@ const state = {
   tab: 'display',
   sidebarOpen: false,
   hideNative: true,
+  animateRunning: true,
   openGroups: [],
   hidden: [],
   order: ['running', 'unread', 'projects', 'recent', 'chats'],
   config: freshConfig(),
   pageExtra: freshPageExtra(),
-  nav: { show: true, distance: 6, length: 17, gap: 10, preview: 'qa' },
+  nav: { show: true, distance: 6, length: 17, gap: 10, preview: 'qa', minimized: true, total: true, numbers: true, numberColor: '#345bd7' },
   initials: true,
   iconFilter: 0,
   iconQuery: '',
@@ -2081,10 +2142,10 @@ function colorPanel(root, initial, update, save) {
       <output></output><div class="color-hue"><i></i></div>
     </div>
     <div class="color-fields">${['HEX','R','G','B'].map((name,i)=>`<label><input required spellcheck="false" autocomplete="off" ${i ? 'inputmode="numeric" pattern="[0-9]{1,3}"' : 'pattern="[0-9a-fA-F]{6}"'}>${name}</label>`).join('')}</div>
-    <small hidden>请输入六位 HEX 色值或 0–255 的 RGB 分量</small><input type="color" hidden>`;
+    <small hidden>请输入六位 HEX 色值或 0–255 的 RGB 分量</small><div class="color-samples" hidden></div>`;
   const find = s => root.querySelector(s);
   const [hex,...channels] = root.querySelectorAll('.color-fields input');
-  const plane = find('.color-plane'), hue = find('.color-hue'), native = find('[type=color]');
+  const plane = find('.color-plane'), hue = find('.color-hue'), samples = find('.color-samples');
   let h = 0, s = 0, v = 0;
   function paint(color,source) {
     const rgb = color.slice(1).match(/../g).map(x => parseInt(x,16));
@@ -2095,7 +2156,6 @@ function colorPanel(root, initial, update, save) {
     }
     if (source !== 'hex') hex.value = color.slice(1);
     channels.forEach((el,i) => { if (source !== 'rgb') el.value = rgb[i]; el.setCustomValidity(''); });
-    native.value = color;
     root.style.setProperty('--tone',`hsl(${360*h} 100% 50%)`);
     plane.firstChild.style.left = `${s*100}%`;
     plane.firstChild.style.top = `${(1-v)*100}%`;
@@ -2107,7 +2167,6 @@ function colorPanel(root, initial, update, save) {
   }
   const encode = xs => '#' + xs.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
   root.oninput = e => {
-    if (e.target === native) return paint(native.value);
     if (e.target === hex) {
       hex.value = hex.value.trim().replace(/^#/,'');
       if (hex.validity.valid) return paint('#'+hex.value.toLowerCase(),'hex');
@@ -2129,12 +2188,20 @@ function colorPanel(root, initial, update, save) {
       paint(encode([5,3,1].map(n=>{const k=(n+6*h)%6;return 255*v*(1-s*clamp(Math.min(k,4-k)));})),'drag');
     };
   }
-  find('button').onclick = async () => {
-    if (!window.EyeDropper) return native.click();
-    try {
-      const result = await new EyeDropper().open();
-      if (hex.isConnected && !root.closest('[hidden]')) paint(result.sRGBHex);
-    } catch (error) { if (error.name !== 'AbortError') showToast('浏览器无法打开屏幕吸管'); }
+  const sampleButton=find('.color-tools button');
+  sampleButton.title='从分组和项目现有颜色中取色';
+  sampleButton.onclick = () => {
+    samples.hidden=!samples.hidden;
+    if(samples.hidden||samples.childElementCount)return;
+    const colors=Object.values(state.config).flatMap(c=>[
+      ...Object.values(c.headerSummaryDotColors||{}),...Object.values(c.projectSummaryDotColors||{})
+    ]).concat(PROJECTS.map(p=>iconOf(p).color));
+    samples.innerHTML='<span>'+sampleButton.title+'</span>';
+    for(const color of new Set(colors.filter(c=>/^#[a-f0-9]{6}$/i.test(c)).map(c=>c.toLowerCase()))){
+      const button=document.createElement('button');
+      button.type='button';button.title=color;button.setAttribute('aria-label',color);
+      button.style.background=color;button.onclick=()=>paint(color);samples.append(button);
+    }
   };
   paint(initial);
 }
@@ -2203,7 +2270,9 @@ function renderNativeBlock() {
   const desc = state.hideNative?'会话分组占满侧栏下方区域。':'保留 OpenCode 原生项目和会话列表。';
   block.innerHTML = `<div class="card"><div class="card-body">${settingRow('隐藏原始的会话', desc,
     toggleSwitch({ act: 'toggle-native', checked: state.hideNative, label: '隐藏原始的会话' }) +
-    `<span class="tag ${state.hideNative ? 'blue' : 'gray'}">${state.hideNative ? '开启' : '关闭'}</span>`)}</div></div>`;
+    `<span class="tag ${state.hideNative ? 'blue' : 'gray'}">${state.hideNative ? '开启' : '关闭'}</span>`)}
+    ${settingRow('运行中水波动画','圆点外圈向外扩散并淡出。关闭可减少动画开销，保留静态图标和已开启的计时。',
+      toggleSwitch({act:'toggle-ripple',checked:state.animateRunning,label:'运行中水波动画'}))}</div></div>`;
 }
 
 const directories=parent.directoryDemo, directoryInput=$('#directoryInput'), directoryPicker=$('#directoryPicker');
@@ -2322,7 +2391,13 @@ const SUMMARY_ICONS = {
   unread: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M2 7Q2 5 5 5H13Q13 8 15 9.5L12 12L2 5.8Z M2 8.5L11 14.2Q12 15 13 14.2L17 11Q20 12 22 10V17Q22 20 19 20H5Q2 20 2 17Z"/><circle cx="19" cy="5" r="3.5" stroke="none" fill="currentColor"/>'
 };
 function summaryStatusIcon(k, color) {
-  if (k === 'running') return `<svg class="rsum-run" style="color:${color}" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>运行中</title><path d="M11.5 7.5a5 5 0 1 1-1.4-4.6L11.5 4.5 M11.5 1.5v3h-3"/></svg>`;
+  if (k === 'running') return `<svg class="rsum-run" style="color:${color}" viewBox="0 0 24 24" stroke="none"><title>运行中</title>
+    <circle cx="12" cy="12" r="5" fill="currentColor"/>
+    <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="3" opacity=".5">
+    ${state.animateRunning?`<animate attributeName="r" values="4.5;6.6;8.25;9.45;10" dur="1.6s" repeatCount="indefinite"/>
+      <animate attributeName="stroke-width" values="1.35;1.98;2.475;2.835;3" dur="1.6s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values=".9;.56;.29;.085;0" dur="1.6s" repeatCount="indefinite"/>`:''}
+    </circle></svg>`;
   if (SUMMARY_ICONS[k]) return `<span class="rsum-ico" style="color:${color}" title="${SUMMARY_ITEMS[k].label}"><svg viewBox="0 0 24 24" aria-hidden="true">${SUMMARY_ICONS[k]}</svg></span>`;
   if (k === 'input') return `<span class="rsum-ico" style="color:${color}" title="正在输入"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS.pencil}</svg></span>`;
   return `<span class="rsum-ico" style="color:${color}" title="${k === 'pending' ? '待处理' : '错误'}"><svg viewBox="0 0 24 24" aria-hidden="true">${k === 'pending' ? ICONS.bell : ICONS.error}</svg></span>`;
@@ -2471,7 +2546,8 @@ function pageSizeRow(key, cfg) {
 
 function sessionIcons(key,c,x){
   const field=key==='projects'?'projectSummary':'headerSummary';
-  return c[field].filter(k=>c.sessionStatuses.includes(k)&&(k==='running'?x.busy:k==='input'?!!x.input:x[k]))
+  const draft=x.draft&&!x.input?summaryStatusIcon('input','#858990'):'';
+  return draft+c[field].filter(k=>c.sessionStatuses.includes(k)&&(k==='running'?x.busy:k==='input'?!!x.input:x[k]))
     .map(k=>`<span style="display:inline-flex" title="${SUMMARY_ITEMS[k].label}">${summaryStatusIcon(k,c[field+'DotColors'][k])}</span>`).join('');
 }
 function pageRowHtml(key,x,c=state.config[key]){
@@ -2591,7 +2667,7 @@ function projectItemBlock(cfg) {
 /* ============================================================
    项目图标页签
    ============================================================ */
-const NAV_LINKS = ['偏好设置', '外观', '通知', '快捷键', '提供商', '模型', '角色', '扩展', '会话分组', '项目', '工作区', '服务器', '配对', '浏览器', 'OpenCode Go limits', '实验', '关于'];
+const NAV_LINKS = ['偏好设置', '外观', '通知', '快捷键', '提供商', '模型', '角色', '扩展', '会话管理', '项目', '工作区', '服务器', '配对', '浏览器', 'OpenCode Go limits', '实验', '关于'];
 const NAV_ICON_NAMES = ['sliders', 'palette', 'bell', 'keyboard', 'globe', 'sparkles', 'gear', 'cube', 'layers', 'folder', 'panels', 'server', 'link', 'globe', 'sparkles', 'terminal', 'info'];
 
 function buildHostNav() {
@@ -2599,8 +2675,8 @@ function buildHostNav() {
   $('#hostSearchIco').innerHTML = ico('search');
   let html = '';
   NAV_LINKS.forEach((name, i) => {
-    if (name === '会话分组') html += `<div class="host-sep"></div>`;
-    html += `<button type="button" class="host-item ${name === '会话分组' ? 'active' : ''}" data-host="${esc(name)}">${ico(NAV_ICON_NAMES[i] || 'gear')}<span>${esc(name)}</span></button>`;
+    if (name === '会话管理') html += `<div class="host-sep"></div>`;
+    html += `<button type="button" class="host-item ${name === '会话管理' ? 'active' : ''}" data-host="${esc(name)}">${ico(NAV_ICON_NAMES[i] || 'gear')}<span>${esc(name)}</span></button>`;
   });
   $('#hostNavList').innerHTML = html;
 }
@@ -2724,7 +2800,11 @@ function renderNavPanel() {
         `<input class="num-input stepper" type="number" min="-500" max="999" step="1" value="${n.distance}" data-act="nav-number" data-field="distance" aria-label="距左侧会话框距离（px）"><span class="unit">px</span>`)}
       ${settingRow('横杆长度', '当前或悬停的横杆会放大显示。', segmented([[12, '短'], [17, '标准'], [22, '长']], n.length, 'data-act="nav-set" data-field="length" data-num="1"'))}
       ${settingRow('横杆间距', '调整横杆之间的垂直间距。', segmented([[7, '紧凑'], [10, '标准'], [14, '宽松']], n.gap, 'data-act="nav-set" data-field="gap" data-num="1"'))}
-      ${settingRow('悬停预览', '鼠标移到横杆上时显示的内容。', segmented([['qa', '问答'], ['q', '仅提问'], ['off', '关闭']], n.preview, 'data-act="nav-set" data-field="preview"'))}
+      ${settingRow('悬停预览', '鼠标移到横杆或提问列表上时显示的内容。', segmented([['qa', '问答'], ['q', '仅提问'], ['off', '关闭']], n.preview, 'data-act="nav-set" data-field="preview"'))}
+      ${settingRow('默认显示最小化入口', '进入会话时显示提问进度，鼠标移入展开列表。', toggleSwitch({act:'nav-check',field:'minimized',checked:n.minimized,label:'默认显示最小化入口'}))}
+      ${settingRow('显示提问总数', '悬停预览中显示当前会话的提问总数。', toggleSwitch({act:'nav-check',field:'total',checked:n.total,label:'显示提问总数'}))}
+      ${settingRow('显示提问序号', '在提问列表左侧显示序号。', toggleSwitch({act:'nav-check',field:'numbers',checked:n.numbers,label:'显示提问序号'}))}
+      ${n.numbers ? settingRow('序号颜色', '设置提问列表中序号的颜色。', swatch('nav.numberColor',n.numberColor,'序号颜色')) : ''}
     </div></div>`;
     const gap = Math.min(110, Math.max(18, Math.round(n.distance * 0.8)));
     const bars = [1.4, 1.85, 2.6, 1.85, 1.4].map((mult, i) =>
@@ -2734,7 +2814,11 @@ function renderNavPanel() {
       <div class="nav-gap" style="width:${gap}px"><span>${n.distance} px</span></div>
       <div class="mini-rail" style="gap:${n.gap}px;transform:translateX(${n.distance<0?Math.max(-90,n.distance*.5)-Math.max(28,gap):0}px)">${bars}</div>
     </div>
-    <p class="nav-caption" style="padding-top:0">点击横杆跳转到提问，较早的历史由 Desktop 加载；窄窗口自动隐藏。该页签保持现状，不在本次重排范围内。</p>`;
+    <div class="card"><div class="card-body">
+      ${settingRow('效果预览', n.preview==='off'?'悬停预览已关闭':`第 91${n.total?'/94':''} 问　2026年12月29日 01:15`,
+        `<span>${n.numbers?`<b style="color:${n.numberColor}">91</b>　`:''}调整会话导航的位置</span>`)}
+      <a href="question-navigator.html?minimized=${+n.minimized}&total=${+n.total}&numbers=${+n.numbers}&color=${n.numberColor.slice(1)}&preview=${n.preview}" target="_blank" rel="noopener">打开提问列表交互设计稿 ↗</a>
+    </div></div>`;
   }
   html += `</div>`;
   $('#navPanel').innerHTML = html;
@@ -2789,7 +2873,7 @@ document.addEventListener('click', e => {
   const hostItem = e.target.closest('.host-item, #hostBack');
   if (hostItem) {
     if(hostItem.id==='hostBack')return parent.backToApp();
-    if (!hostItem.classList.contains('active')) showToast('原型只展示「会话分组」设置页');
+    if (!hostItem.classList.contains('active')) showToast('原型只展示「会话管理」设置页');
     return;
   }
   const actEl = e.target.closest('[data-act]');
@@ -2804,7 +2888,9 @@ document.addEventListener('click', e => {
       const [field,key] = actEl.dataset.field.split('.');
       let draft = actEl.value;
       colorPanel($('#colorModal .color-panel'), draft, color => { draft=color; }, $('#colorModal [data-act="color-save"]'));
-      saveColor = () => { cfg[field] = {...cfg[field], [key]:draft}; rerenderGroup(); };
+      saveColor = field==='nav'
+        ? () => { state.nav.numberColor=draft; renderNavPanel(); }
+        : () => { cfg[field] = {...cfg[field], [key]:draft}; rerenderGroup(); };
       showModal('colorModal');
       break;
     }
@@ -3018,7 +3104,11 @@ document.addEventListener('change', e => {
     renderIconList();
     return;
   }
-  // 导航开关
+  if (el.dataset.act === 'nav-check') {
+    state.nav[el.dataset.field] = el.checked;
+    renderNavPanel();
+    return;
+  }
   if (el.dataset && el.dataset.act === 'nav-show') {
     state.nav.show = el.checked;
     renderNavPanel();
@@ -3078,6 +3168,11 @@ document.addEventListener('change', e => {
       rerenderGroup();
       break;
     }
+    case 'toggle-ripple': {
+      state.animateRunning = actEl.checked;
+      renderGroupList();
+      break;
+    }
     case 'toggle-native': {
       state.hideNative = actEl.checked;
       renderNativeBlock();
@@ -3117,7 +3212,7 @@ document.addEventListener('input', e => {
     $$('#hostNavList .host-item').forEach(b => {
       const hit = !q || (b.dataset.host || '').toLowerCase().includes(q);
       b.hidden = !hit;
-      if (hit && b.dataset.host !== '会话分组') visible++;
+      if (hit && b.dataset.host !== '会话管理') visible++;
     });
     let empty = $('#hostNavList .nav-empty');
     if (q && !visible) {

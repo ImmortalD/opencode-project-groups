@@ -8,7 +8,7 @@ const { paginationTracker } = load('./sidebar/pagination')
 const { sessionList } = load('./sidebar/session-list')
 const { visibleClockDelay } = load('./sidebar/clock')
 
-test('视口外的运行会话不触发秒级刷新，滚入时按所属分组恢复计时', () => {
+test('Offscreen runs skip one-second updates and resume according to group settings when visible', () => {
     const now = 100000
     const config = { ...normalize({}).config.recent, duration: true, line: false }
     const session = { busy: true, started: now - 3000 }
@@ -23,7 +23,7 @@ test('视口外的运行会话不触发秒级刷新，滚入时按所属分组�
     assert.equal(visibleClockDelay(rows, 280, 160, now), 60.05)
 })
 
-test('拖动当前页的会话，保留被日期筛选和分页隐藏的会话顺序', () => {
+test('Dragging the current page preserves the order of date-filtered and paginated sessions', () => {
     const now = 10 * 86400000
     const rows = ['a', 'b', 'c', 'd'].map((key, index) => ({
         key,
@@ -52,7 +52,7 @@ test('拖动当前页的会话，保留被日期筛选和分页隐藏的会话�
     assert.deepEqual(preferences.orders['local:recent'], ['c', 'a', 'b', 'd'])
 })
 
-test('所有已发布版本：仅升级当时的默认色，重复读取保留用户改回的历史颜色', () => {
+test('Every release migrates only its own default colors and preserves later manual choices on reload', () => {
     const running = ['#67C23A', '#06B6D4', '#00AD76', '#009537', '#009F90', '#34C759', '#34C759', '#34C759']
     for (const [index, color] of running.entries()) {
         const version = index + 1
@@ -83,7 +83,7 @@ test('所有已发布版本：仅升级当时的默认色，重复读取保留�
     }
 })
 
-test('非法设置逐项回退，合法的零值、关闭开关和自定义图标保留', () => {
+test('Invalid fields fall back independently while valid zeros, disabled switches and custom icons survive', () => {
     const p = normalize({
         config: {
             recent: {
@@ -115,14 +115,15 @@ test('非法设置逐项回退，合法的零值、关闭开关和自定义图�
     assert.equal(config.duration, true)
     assert.equal(config.line, false)
     assert.deepEqual(config.priority, ['input'])
-    assert.deepEqual(p.nav, { show: false, length: 17, gap: 10, preview: 'qa', distance: 0 })
+    assert.deepEqual(p.nav, { show: false, length: 17, gap: 10, preview: 'qa', distance: 0,
+        numbers: true, total: true, minimized: true, numberColor: '#345BD7' })
     assert.deepEqual(p.icons.valid, { shape: 0, rule: 0, color: '#Aa11bB' })
     assert.deepEqual(p.icons.partial, { color: '#010203' })
     assert.deepEqual(p.icons.invalid, {})
     assert.deepEqual(normalize(p), p)
 })
 
-test('项目排列与项目内会话排序沿用不同的键，分组重置及撤销不影响其他列表', () => {
+test('Project and session orders use separate keys and reset and undo leave other lists untouched', () => {
     const project = projectKey('local', 'p')
     const list = orderKey('local', project)
     assert.equal(project, 'local:project:p')
@@ -137,7 +138,7 @@ test('项目排列与项目内会话排序沿用不同的键，分组重置及�
     assert.deepEqual(update(reset, { undo: true }).orders, orders)
 })
 
-test('重绘保留分页，分组配置变化同步清理批量模式快照，切换服务器清理全部分页', () => {
+test('Redraws retain pages, group edits clear batch snapshots and server changes clear all pages', () => {
     const sync = paginationTracker()
     const p = normalize({})
     const limits = { recent: 10, 'local:project:p': 15 }

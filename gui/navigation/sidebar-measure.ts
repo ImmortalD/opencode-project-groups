@@ -1,19 +1,32 @@
 import { inferSidebarWidth, chooseSidebarModel } from './geometry'
 import { MIN_CHAT, MIN_REVIEW, RESIZE_BUCKET, SPLIT_INSETS, WIDTH_EPSILON } from './constants'
-// 仅在宿主没有边界接口且侧栏未上报宽度时探测。时间单位为秒，与像素容差无关。
+
+// Probe only when neither layout bounds nor a measured section
+// width is available. Timeout values are seconds; geometric
+// tolerances are logical pixels.
 const PROBE_DELAY = 0.06
 const MAX_RETRIES = 4
 const REVIEW_HEADROOM = 0.25
-// 远大于窗口的值会被宿主限制到最大可用宽度，测完立即恢复。
+
+// An oversized request makes Desktop clamp the review pane to its
+// maximum. Restore the old width as soon as the constrained
+// reading is available.
 const MAX_PROBE = 1e9
-// 拖动产生的是临时宽度，等待 350 ms 再按松手后的准确值校准。
+
+// Drag samples are provisional. Wait 350 ms for a precise
+// post-release reading before recalibrating the split.
 const SETTLE_SECONDS = 0.35
 export function legacyMeasure(layout: LayoutService, redraw: () => void) {
-    // 侧栏宽度属于窗口，分屏比例属于会话；切换会话时只能复用前者。
+    // Sidebar width belongs to the window. The chat split belongs to
+    // the session, so only the sidebar estimate can safely survive
+    // a route change.
     let sidebarEstimate: number | null = null,
         sidebarModel: { chatWidth: number; resized: boolean } | null = null,
         measuredSession: string | null = null
     let sidebarModelWidth: number | null = null
+    // A probe spans multiple renders: first force chat to its minimum
+    // width, then restore the review pane. Keep the original reading
+    // until restoration has been checked.
     let probeDone = false,
         probeStage: 'forcing' | 'restoring' | null = null,
         probeOldRaw = 0,
@@ -21,12 +34,18 @@ export function legacyMeasure(layout: LayoutService, redraw: () => void) {
         probeRetries = 0,
         probeWidth: number | null = null,
         probeChat = MIN_CHAT
+    // At minimum review width the same reading can represent many
+    // different sidebar positions. Remember a completed measurement to
+    // avoid repeatedly moving the split.
     let measuredFloor = false,
         trackingFloor = false
     let reviewActive = false,
         reviewRaw: number | null = null,
         reviewWidth: number | null = null,
         reviewPending = false
+    // Each change starts a new settling period. The sequence number
+    // protects against an older callback that was already queued when
+    // cancellation was requested.
     let lastSideRaw: number | null = null,
         sideSettled = true,
         settleSeq = 0,
@@ -36,9 +55,14 @@ export function legacyMeasure(layout: LayoutService, redraw: () => void) {
         try {
             layout.ResizeSide?.(width)
         } catch {
-            // 部分宿主在拖动中拒绝调整。下一次读取实际宽度时按未生效处理。
+            // Some hosts reject resize requests during a drag. Treat the next
+            // observed width as authoritative even when the request appeared
+            // to succeed.
         }
     }
+
+    // ResizeSide can return before the layout has changed. Wait for a
+    // new render instead of reading the old geometry synchronously.
     function scheduleProbe() {
         probeWait = false
         task.delay(PROBE_DELAY, () => {
@@ -46,6 +70,10 @@ export function legacyMeasure(layout: LayoutService, redraw: () => void) {
             redraw()
         })
     }
+
+    // Repeated frames with the same width should not restart the
+    // settling timer. Only a new reading provides evidence of
+    // continued movement.
     function noteSideRaw(raw: number) {
         if (lastSideRaw == null) {
             lastSideRaw = raw
@@ -63,6 +91,10 @@ export function legacyMeasure(layout: LayoutService, redraw: () => void) {
             redraw()
         })
     }
+
+    // Use the passive split model whenever possible. A temporary
+    // reading with no valid inverse must leave the last usable sidebar
+    // position intact.
     function normalMeasure(hostWidth: number, raw: number) {
         noteSideRaw(raw)
         if (!sidebarModel || sidebarModelWidth !== hostWidth) {
@@ -75,6 +107,9 @@ export function legacyMeasure(layout: LayoutService, redraw: () => void) {
             }
             sidebarModelWidth = hostWidth
         }
+        // Re-evaluate the model against the current window width. Pass the
+        // settling state through so the inverse calculation can distinguish
+        // drag buckets from exact readings.
         if (sidebarModel) {
             const next = inferSidebarWidth(
                 hostWidth,
@@ -88,11 +123,15 @@ export function legacyMeasure(layout: LayoutService, redraw: () => void) {
         }
         return sidebarEstimate
     }
+
+    // Advance a single stage per layout observation. Returning the last
+    // estimate keeps the rail stable while Desktop applies a requested width.
     function probeSidebar(hostWidth: number, raw: number) {
         if (probeStage === 'forcing') {
             const liveReview = reviewActive && sidebarEstimate != null
             if (!probeWait && !(liveReview && raw !== probeOldRaw && raw !== MIN_REVIEW)) return sidebarEstimate
-            // 拖动中只跟踪分档宽度，松手后才能据精确值推算原来的聊天区宽度。
+            // Track only coarse widths during a drag. The original chat width
+            // can be reconstructed reliably only after a precise reading arrives.
             if (trackingFloor && (!liveReview || raw % RESIZE_BUCKET === 0)) {
                 noteSideRaw(raw)
                 if (!sideSettled) {
@@ -104,14 +143,20 @@ export function legacyMeasure(layout: LayoutService, redraw: () => void) {
                 }
             }
             const changed = raw !== probeOldRaw
-            // 拖动右侧分隔线时，宿主会忽略 ResizeSide 并持续返回同一个
-            // 32 px 分档值。停顿不代表松手，不能按聊天区已缩至 400 px 反推左栏。
+            // Desktop can ignore ResizeSide while the right divider is held and
+            // keep reporting the same 32 px bucket. A pause does not prove chat
+            // reached its 400 px minimum.
             if (liveReview && !changed && raw % RESIZE_BUCKET === 0) {
                 probeStage = null
                 return sidebarEstimate
             }
+            // At maximum review width the chat width is known. Solve for the
+            // sidebar without bias from the previous estimate, then use the
+            // change in review width to reconstruct the old split.
             const forcedRaw = changed ? raw : probeOldRaw
             const width = inferSidebarWidth(hostWidth, forcedRaw, null, true, MIN_CHAT, true)
+            // An impossible result still needs cleanup. Restore the original
+            // review width and leave the last usable estimate in place.
             if (width == null) {
                 probeDone = true
                 probeStage = null
@@ -128,6 +173,8 @@ export function legacyMeasure(layout: LayoutService, redraw: () => void) {
             scheduleProbe()
             return sidebarEstimate
         }
+        // Restoration can take several layout passes. Bound the retries so
+        // a rejected request cannot keep the window redrawing indefinitely.
         if (probeStage === 'restoring') {
             if (!probeWait) return sidebarEstimate
             const restored = Math.abs(raw - probeOldRaw) <= WIDTH_EPSILON
@@ -138,7 +185,8 @@ export function legacyMeasure(layout: LayoutService, redraw: () => void) {
             }
             probeDone = true
             probeStage = null
-            // 测量期间又移动了分隔线，丢弃过期结果并按新宽度重新计时。
+            // The divider moved again during measurement. Discard the stale
+            // result and start a fresh settling period from the new reading.
             if (reviewActive && sidebarEstimate != null && !restored) {
                 reviewRaw = raw
                 reviewPending = true
@@ -146,6 +194,9 @@ export function legacyMeasure(layout: LayoutService, redraw: () => void) {
                 noteSideRaw(raw)
                 return sidebarEstimate
             }
+            // Commit the measured sidebar and reconstructed chat width
+            // together. Combining the new estimate with the previous split
+            // would make the next passive reading jump.
             sidebarModel = { chatWidth: probeChat, resized: true }
             sidebarModelWidth = hostWidth
             sidebarEstimate = probeWidth ?? sidebarEstimate
@@ -159,7 +210,8 @@ export function legacyMeasure(layout: LayoutService, redraw: () => void) {
             }
             return measuredFloor ? sidebarEstimate : normalMeasure(hostWidth, raw)
         }
-        // 到达审查区下限时保留亚像素余量，让下一次向右拖动仍能产生宽度变化。
+        // Leave a subpixel margin at the review minimum so the next
+        // rightward drag still produces a measurable width change.
         trackingFloor = raw === MIN_REVIEW
         if (trackingFloor) lastSideRaw = raw
         probeOldRaw = trackingFloor ? MIN_REVIEW + REVIEW_HEADROOM : raw
@@ -169,10 +221,17 @@ export function legacyMeasure(layout: LayoutService, redraw: () => void) {
         scheduleProbe()
         return sidebarEstimate
     }
+
+    // This is the entry point for each overlay render. A transient zero
+    // can occur while changing routes, so retain the last estimate
+    // until usable dimensions return.
     function measureSidebar(hostWidth: number, raw: number, session: string, sideOpen?: boolean) {
         if (!(raw > 0)) return sidebarEstimate
         const closing = reviewActive && !sideOpen && !probeStage
         reviewActive = !!sideOpen
+        // Closing review or switching conversations invalidates the
+        // previous split. Reset the drag history before interpreting the
+        // new session's first reading.
         if (closing || measuredSession !== session) {
             reviewRaw = null
             reviewPending = false
@@ -181,6 +240,9 @@ export function legacyMeasure(layout: LayoutService, redraw: () => void) {
             lastSideRaw = null
             sideSettled = true
             probeStage = null
+            // Away from the review minimum, a known sidebar width leaves only
+            // the chat width unknown. Recover it directly without disturbing
+            // either divider.
             if (sidebarEstimate != null && raw !== MIN_REVIEW) {
                 const chatWidth = hostWidth - sidebarEstimate - SPLIT_INSETS - raw
                 sidebarModel = { chatWidth: Math.max(MIN_CHAT, chatWidth), resized: true }
@@ -193,7 +255,8 @@ export function legacyMeasure(layout: LayoutService, redraw: () => void) {
             }
         }
         if (probeStage) return probeSidebar(hostWidth, raw)
-        // 两处分隔线都能改变 SideWidth，松手重新测量前保留上次确认的位置。
+        // Both dividers can change SideWidth. Hold the last confirmed rail
+        // position until a fresh measurement can distinguish which divider moved.
         if (reviewActive && sidebarEstimate != null && typeof layout.ResizeSide === 'function') {
             if (reviewRaw === null) {
                 reviewRaw = lastSideRaw ?? raw
@@ -206,12 +269,17 @@ export function legacyMeasure(layout: LayoutService, redraw: () => void) {
                 noteSideRaw(raw)
                 reviewPending = true
             }
+            // Wait for the last drag sample to settle before issuing another
+            // resize request. A probe during a live drag could interfere with
+            // the user's gesture.
             if (reviewPending && sideSettled) {
                 reviewPending = false
                 return probeSidebar(hostWidth, raw)
             }
             return sidebarEstimate
         }
+        // At the minimum width passive inference is ambiguous. Reuse a
+        // completed floor measurement until the width leaves that limit.
         if (raw !== MIN_REVIEW) measuredFloor = false
         if (raw === MIN_REVIEW && typeof layout.ResizeSide === 'function' && !sideOpen) {
             if (measuredFloor) return sidebarEstimate

@@ -1,30 +1,14 @@
 import ui from '@opencode/ui'
 import { tr } from '../i18n/index'
 import type { Host, Row, Config } from '../types/types'
-import { button, weak } from '../components/controls'
-import { rowInfo } from '../components/display'
+import { button, pinIcon, weak } from '../components/controls'
+import { indicator, rowInfo } from '../components/display'
+import { STATUS } from '../constants/groups'
 import type { actions } from '../services/actions'
-function pinIcon(pinned?: boolean, size = 15) {
-  const ink = pinned ? 'text-interactive' : 'text-weak'
-  return (
-    <canvas
-      w={size}
-      h={size}
-      viewBox={[24, 24]}
-      shapes={[
-        {
-          kind: 'path',
-          d: 'M14 3 L21 10 L18 11 L14 15 L14 19 L5 10 L9 10 L13 6 Z',
-          stroke: ink,
-          strokeWidth: 1.7,
-          fill: pinned ? ink : undefined,
-        },
-        { kind: 'path', d: 'M9.5 14.5 L3 21', stroke: ink, strokeWidth: 1.8 },
-      ]}
-    />
-  )
-}
 
+// Construct the title, metadata and hover actions separately from
+// row gestures. This lets batch mode reuse the content without
+// exposing conflicting single-session actions.
 export function sessionContent(
   host: Host,
   ops: ReturnType<typeof actions>,
@@ -38,6 +22,8 @@ export function sessionContent(
   batch: boolean,
   animateRunning: boolean,
 ) {
+  // Use the host's offset for the timestamp being formatted. The
+  // compact row and full tooltip can then reflect the same local date.
   const offset = (ms: number) => host.svc('System').UtcOffset(ms)
   const { info, time, icons } = rowInfo(x, key, cfg, now, offset, animateRunning)
   const text: UiTextProps = {
@@ -46,9 +32,14 @@ export function sessionContent(
     shrink: true,
     weight: x.unread ? 'semibold' : 'regular',
   }
+  // Search offsets refer to the original title. Slice it only for
+  // rich text and keep the full untruncated title available in the tooltip.
   const match = x.match
   const dates = [x.created, x.updated].map((ms) => (ms ? host.svc('I18n').Date(ms, 'dateTime') : '—'))
 
+  // Empty drafts get a neutral pencil. Once content exists, the
+  // configured typing indicator takes its place and the draft label
+  // occupies the duration slot.
   return {
     help: [
       projectName, title, x.directory,
@@ -58,6 +49,7 @@ export function sessionContent(
     children: [
       <col grow={1} shrink={true} gap={2}>
         <row align="center" gap={4}>
+          {x.draftTab && !x.input ? indicator(STATUS.INPUT, 'text-weak') : null}
           {icons}
           {x.pin ? pinIcon(true, 13) : null}
           {match
@@ -75,10 +67,13 @@ export function sessionContent(
               {projectName}
             </text>
           ) : null}
-          {time}
+          {x.draftTab ? weak(tr('session.draft')) : time}
         </row>
         {info ? weak(info) : null}
       </col>,
+      // Keep single-row actions out of batch mode. Closing a draft
+      // needs confirmation, while hiding a saved session lasts only
+      // until a newer reply arrives.
       batch ? null : (
         <row revealOnHover={true}>
           <frame
@@ -96,8 +91,8 @@ export function sessionContent(
           >
             {pinIcon(x.pin)}
           </frame>
-          {button('×', () => ops.flag(x.key, { hidden: true, idle: x.idle || 0 }), {
-            help: tr('session.hideUntilReply'),
+          {button('×', () => x.draftTab ? ops.closeDraft(x) : ops.flag(x.key, { hidden: true, idle: x.idle || 0 }), {
+            help: tr(x.draftTab ? 'tab.close' : 'session.hideUntilReply'),
             w: 20,
           })}
         </row>

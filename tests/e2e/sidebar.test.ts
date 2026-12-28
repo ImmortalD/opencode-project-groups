@@ -2,12 +2,14 @@ import { required } from '../helpers/required.ts'
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { replay, type Element } from '../helpers/desktop.ts'
+import { click, replay, type Element, type Event } from '../helpers/desktop.ts'
 const run = replay().bind(null, 'sidebar-sections-ends')
-// section 区之外还有原生侧栏元素可能同名（如未读徽标），只在插件 section 子树内解析。
+// Native badges can share the same text. Limit lookups to the
+// subtree owned by the plugin.
 const inFooter = (n: Element) => n.path && n.path.includes('plugin-sidebar-sections')
 const rect = (nodes: Element[], key: string) => nodes.filter((n) => n.key === key && inFooter(n))[0]?.rect
-// 插件分组在自己的原生滚动容器里，交互前先把目标滚进可视区。
+// Bring each target into the plugin's native scroll viewport before
+// sending pointer events.
 function scrollEvents(nodes: Element[], keys: string[]) {
     const viewport = required(nodes.find((n) => n.key === 'sidebar-scroll'))
     assert.ok(viewport.rect[3] > 0, '插件滚动区必须有实际高度')
@@ -31,7 +33,44 @@ function drag(nodes: Element[], key: string, dy: number) {
         y: y + h / 2 + (dy * Math.max(0, i - 1)) / 4,
     }))
 }
-test('Desktop 侧栏搜索、拖动与折叠', () => {
+test('Desktop shares project drafts across entry points and restores unsent text on return', () => {
+    const scene = replay().bind(null, 'sidebar-manual-grouped')
+    const size = '1440x1500'
+    const base = scene([], size)
+    const resize = drag(base, 'sidebar-resize', -540)
+    const split = scene(resize, size)
+    const project = '6c756d656e000000'
+    const prefix = 'local:project:' + project + '-draft-'
+    const draft = (n: Element) => inFooter(n) && n.key?.startsWith(prefix)
+    for (const native of [true, false]) {
+        const plus = click(split, (n) => native
+            ? n.key === 'new' && n.path.includes(project)
+            : n.text === '＋' && n.path.includes(project), 1.8)
+        const events: Event[] = [...resize, { ...plus, type: 'move', t: 1.55 }, plus]
+        const opened = scene(events, size, 2.4)
+        const item = required(opened.find(draft))
+        assert.equal(opened.filter(draft).length, 1)
+        assert.ok(opened.some((n) => n.key === 'sec-tab-' + item.key.slice(prefix.length) &&
+            n.path.includes(project)), '两个列表必须指向同一个原生项目标签')
+        const text = 'keep unsent text'
+        events.push(click(opened, (n) => n.key === 'prompt', 2.6), { t: 2.8, type: 'type', text })
+        events.push(click(opened, (n) => n.key?.includes(project + '-local:ses'), 3.3))
+        const away = scene(events, size, 4)
+        assert.ok(!away.some((n) => n.key === 'draft'))
+        assert.ok(away.some((n) => n.key === 'session-status-input' && n.path.includes(prefix)),
+            '切换后项目中的草稿仍然有输入状态')
+        events.push(click(away, draft, 4.2))
+        const back = scene(events, size, 5)
+        assert.equal(required(back.find((n) => n.key === 'prompt')).text, text)
+        assert.equal(back.filter(draft).length, 1)
+        const before = required(back.find(draft))
+        const next = required(back.find((n) => n.key?.includes(project + '-local:ses') && n.rect[1] > before.rect[1]))
+        events.push(...drag(back, before.key, next.rect[1] - before.rect[1]).map((e) => ({ ...e, t: e.t + 5 })))
+        const moved = scene(events, size, 7)
+        assert.ok(required(moved.find(draft)).rect[1] > rect(moved, next.key)[1], '草稿可以拖到正式会话后面')
+    }
+})
+test('Desktop supports sidebar search, drag and collapse', () => {
     const base = run()
     const running = base.filter((n) => inFooter(n) && n.path.includes('running-local:'))
     const icon = running.find((n) => n.key === 'session-status-running')
@@ -154,6 +193,24 @@ test('Desktop 侧栏搜索、拖动与折叠', () => {
     const reset = run([...typing, { t: 1.23, type: 'click', x: cx + cw / 2, y: cy + ch / 2 }])
     assert.ok(rect(reset, 'running') && !rect(reset, 'search-×'), '点击清除恢复侧栏')
     const matches = results.filter((n) => n.key?.startsWith('recent-local:'))
+    const select = click(results, (n) => n.text === '☑' && n.path.includes('/rows/recent/'), 1.7)
+    const selecting = [...typing, { ...select, type: 'move', t: 1.4 }, select]
+    const batch = run(selecting, undefined, 2.4)
+    assert.ok(rect(batch, 'batch-toolbar'))
+    assert.equal(rect(batch, 'sidebar-search')[1], y)
+    const edit = [...selecting, click(batch, (n) => n.key === 'search-×', 2.6),
+        { t: 3, type: 'type', text: 'no-such-session-7829' }]
+    // Desktop replays one character at a time. Read the field only
+    // after the entire query has arrived.
+    const narrowed = run(edit, undefined, 4.5)
+    assert.equal(narrowed.find((n) => n.key === 'sidebar-search')?.text, 'no-such-session-7829')
+    assert.ok(rect(narrowed, 'batch-toolbar'))
+    assert.ok(!narrowed.some((n) => n.key?.startsWith('recent-local:')))
+    assert.deepEqual(batch.filter((n) => n.key?.startsWith('recent-local:')).map((n) => n.key),
+        matches.map((n) => n.key), '批量模式保留搜索命中范围')
+    const restored = run([...selecting, { type: 'key', name: 'Escape', t: 2.6 }], undefined, 3.2)
+    assert.ok(!restored.some((n) => n.key === 'batch-toolbar'))
+    assert.equal(restored.find((n) => n.key === 'sidebar-search')?.text, 'flaky')
     const bottomResults = run([...typing, { type: 'wheel', t: 1.35, x: 85, y: 325, dy: -2500 }])
     for (const name of ['running', 'projects', 'recent', 'unread', 'chats'])
         assert.ok(rect(results, name) || rect(bottomResults, name), name)

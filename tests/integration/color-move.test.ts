@@ -3,7 +3,7 @@ import type { App } from '../helpers/fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fixture } from '../helpers/fixture.ts'
-test('色板、色相、RGB 与 HEX 双向同步，取消不写入', async () => {
+test('Palette, hue, RGB and HEX stay in sync and cancellation discards edits', async () => {
     const a = fixture()
     await a.ready
     const page = (key: string) => a.render('groups').find((x) => x.key === key)
@@ -61,14 +61,14 @@ async function drag(a: App, dy: number) {
     for (const phase of ['down', 'move', 'up']) fn({ phase, dy: phase === 'down' ? 0 : dy })
     await a.flush()
 }
-test('时间排序下可拖动，会话顺序保存为手动', async () => {
+test('Dragging a time-sorted session saves a manual order', async () => {
     const a = await setup()
     await drag(a, 42)
     assert.equal(a.prefs().config.projects.sort, 4)
     assert.deepEqual(a.prefs().orders['local:local:project:p'], ['local:b', 'local:a'])
     assert.equal(a.writes.length, 0)
 })
-test('项目内拖动不能跨越置顶边界，跨优先级移动仅清除项目组的优先排序', async () => {
+test('Project moves respect pins and clear only project priorities when crossing ranks', async () => {
     const pinned = await setup(true, true, { 'local:a': { pin: true } })
     await drag(pinned, 42)
     assert.equal(pinned.prefs().orders, undefined)
@@ -82,7 +82,7 @@ test('项目内拖动不能跨越置顶边界，跨优先级移动仅清除项�
     assert.deepEqual(prefs.orders['local:local:project:p'], ['local:b', 'local:a'])
     assert.equal(unread.writes.length, 0)
 })
-test('拖到视口边缘请求滚动，取消后不提交', async () => {
+test('Edge dragging requests scrolling and cancellation discards the move', async () => {
     const a = await setup()
     a.setBounds('sidebarContent', { x: 11, y: 48, width: 238, height: 431 })
     const row = required(a.render().find((x) => x.key === 'local:project:p-local:a'))
@@ -95,7 +95,7 @@ test('拖到视口边缘请求滚动，取消后不提交', async () => {
     fn({ phase: 'up', dy: 200, cancelled: true })
     assert.equal(a.writes.length, 0)
 })
-test('跨项目松手提交原生 move，失败或取消不改排序', async () => {
+test('Cross-project drops use native move and preserve order on failure or cancellation', async () => {
     for (const [confirm, ok] of [
         [false, true],
         [true, false],

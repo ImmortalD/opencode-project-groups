@@ -1,7 +1,7 @@
 import en from '../../gui/locales/en.json' with { type: 'json' }
 import zh from '../../gui/locales/zh.json' with { type: 'json' }
 
-// 仅供 Node 测试模拟 Desktop 的 I18n 服务。
+// Simulate Desktop language selection for tests running under Node.
 export function mockI18n() {
     return {
         Date: String,

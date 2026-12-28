@@ -11,6 +11,9 @@ import ui from '@opencode/ui'
 import { weak } from './controls'
 import { labels } from '../core/groups'
 import { elapsed, line } from '../core/time'
+
+// Build the label map on demand. The settings preview and the live
+// sidebar both need the language selected in the current window.
 export const summaryNames = (): Record<string, string> => ({
   ...labels,
   pending: tr('status.pending'),
@@ -18,6 +21,9 @@ export const summaryNames = (): Record<string, string> => ({
   input: tr('status.input'),
   sessions: tr('status.sessions'),
 })
+
+// Derive renderable items before measuring the header. Empty part
+// selections must occupy no space, including gaps between adjacent totals.
 function summaryItems(c: Config, n: Record<string, number>, field: SummaryField) {
   const summary = readSummary(c, field)
   return summary.order
@@ -29,6 +35,9 @@ function summaryItems(c: Config, n: Record<string, number>, field: SummaryField)
     })
 }
 export type SummaryItem = ReturnType<typeof summaryItems>[number]
+
+// Adapt only the displayed parts to the width budget. The stored
+// configuration remains intact so widening the sidebar restores all labels.
 function inlineSummary(
   items: SummaryItem[],
   props: UiBoxProps = {},
@@ -37,7 +46,8 @@ function inlineSummary(
 ) {
   if (!items.length) return null
   const names = summaryNames()
-  // 预留图标、等宽数字和间距。窄栏先去掉有图标的状态文案。
+  // Budget separately for icons, tabular digits and spacing. In a
+  // narrow row, a label paired with an icon can disappear first.
   const width = ({ k, parts, number }: SummaryItem) =>
     (parts.includes(PART.ICON) ? indicatorSize(k) + 2 : 0) +
     (parts.includes(PART.NUMBER) ? 7 * number.length : 0) +
@@ -48,7 +58,8 @@ function inlineSummary(
   const compact = dense && !fits(items, SUMMARY_GAP.COMPACT)
   const help = compact ? items.map((x) => x.number + ' ' + names[x.k]).join(' · ') : undefined
   if (compact) {
-    // 先收起中间项的文字，尽量保留首项和末尾总数的说明。
+    // Work outwards from the middle to keep context on the leading
+    // metric and the final total for as long as possible.
     items = items.slice()
     const middle = (items.length - 1) / 2
     const order = items.map((_, i) => i).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))
@@ -64,6 +75,8 @@ function inlineSummary(
   for (const [i, item] of items.entries()) {
     const { k, parts, number, color } = item
     remaining -= width(item) + (i ? SUMMARY_GAP.COMPACT : 0)
+    // Reserve room for an ellipsis when more items follow. The final
+    // item can use every remaining pixel if it fits in full.
     if (compact && remaining < (i === items.length - 1 ? 0 : 13)) {
       nodes.push(
         <text size={10} color="text-weak">
@@ -74,6 +87,10 @@ function inlineSummary(
     }
     const bits = []
     let text = ''
+
+    // Adjacent numbers and labels share one text node. Flush it at each
+    // icon boundary so custom orders such as text, icon, number still
+    // render in sequence.
     function flush() {
       const ink = !color
         ? 'text-weak'
@@ -116,6 +133,10 @@ function inlineSummary(
     </row>
   )
 }
+
+// Produce the title accessories and optional second line together.
+// Previews use the same rules as live rows, including
+// group-specific timer visibility.
 function rowInfo(
   x: Partial<SessionRow>,
   key: string,
@@ -125,6 +146,9 @@ function rowInfo(
   animateRunning = false,
 ) {
   const names = summaryNames()
+  // A completed duration belongs to the unread reply. For a running
+  // session, pausedMs already contains the frozen elapsed time and
+  // may legitimately be zero.
   const duration = !x.busy && x.unread && c.unreadDuration ? elapsed(x.duration ?? NaN) : ''
   const time = x.busy
     ? key !== GROUP.UNREAD && c.duration
@@ -133,6 +157,9 @@ function rowInfo(
     : key !== GROUP.RUNNING && duration
       ? tr('time.took', { duration })
       : ''
+  // Session icons follow the order and colors of their containing
+  // header. Their enabled states are independent of which counters
+  // that header displays.
   const field = key === GROUP.PROJECTS ? 'projectSummary' : 'headerSummary'
   const summary = readSummary(c, field)
   const icons = summary.order

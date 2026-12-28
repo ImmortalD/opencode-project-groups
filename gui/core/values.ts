@@ -1,6 +1,7 @@
 import { GROUPS, type Group } from '../constants/groups'
 
-// 持久化数据可能来自旧版本或手动编辑。只有通过校验后才能作为运行时配置使用。
+// Preferences may come from an older release or a manual edit. Keep
+// values unknown until each field has passed its own validation.
 export type Raw = Record<string, unknown>
 export const isObject = (value: unknown): value is Raw =>
     !!value && typeof value === 'object' && !Array.isArray(value)

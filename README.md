@@ -1,8 +1,8 @@
-# 会话分组 · OpenCode Desktop
+# Session Manager · OpenCode Desktop 会话管理
 
 OpenCode Desktop 侧栏插件，按运行状态、未读状态、正在输入状态和项目整理会话，支持按目录隐藏、搜索、批量管理与历史提问导航。
 
-界面跟随 Desktop 的语言，支持简体中文和英文。已在 Desktop 2.6.7 验证，使用 GUI contract `1.26`。
+界面跟随 Desktop 的语言，支持简体中文和英文。已在 Desktop 2.6.7 验证，使用 GUI contract `1.22`。
 
 ## 安装
 
@@ -14,7 +14,9 @@ opencode plugin add opencode-project-groups
 
 在 Desktop 的「设置 → 扩展 → 插件」中确认来源和权限。`server-write` 用于管理会话，`process` 用于在 Windows 文件资源管理器中打开目录。
 
-手动安装时，将仓库中的 `gui` 文件夹复制到 `~/.config/opencode/plugins/`，并重命名为 `project-groups`。切换到 npm 安装前，请把旧副本移到插件目录之外备份，避免重复加载。两种方式使用相同的插件 ID 和偏好设置。
+手动安装时，将仓库中的 `gui` 文件夹复制到 `~/.config/opencode/plugins/`，并重命名为 `session-manager`。切换到 npm 安装前，请把旧副本移到插件目录之外备份，避免重复加载。
+
+从「会话分组」升级时，插件 ID 从 `project-groups` 变为 `session-manager`。Desktop 可能要求重新授权，旧 ID 下的偏好设置、输入状态和计时记录不会由插件自动迁移。
 
 ## 开发
 

@@ -5,6 +5,122 @@ import test from 'node:test'
 import { click, replay, type Event, type Element } from '../helpers/desktop.ts'
 import initial from '../fixtures/settings-click.json' with { type: 'json' }
 const run = replay()
+test('Desktop previews the minimized list without stealing focus and keeps pinned lists open', () => {
+    const initial = run('session')
+    const get = (nodes: Element[], key: string) => required(nodes.find(n => n.key === key))
+    const mini = get(initial, 'questions-mini')
+    assert.equal(mini.rect[3], 26)
+    const events: Event[] = [
+        click(initial, n => n.key === 'prompt', 0.25),
+        { ...click(initial, n => n.key === mini.key), type: 'move' },
+    ]
+    const expanded = run('session', events, undefined, 1)
+    assert.ok(get(expanded, 'prompt').focused)
+    assert.deepEqual(get(expanded, 'questions-panel').rect.slice(0, 2), mini.rect.slice(0, 2))
+    const leave = { type: 'move', x: 850, y: 600, t: 1.3 }
+    const compact = run('session', [...events, leave], undefined, 2)
+    assert.deepEqual(get(compact, mini.key).rect, mini.rect)
+    assert.ok(!compact.some(n => n.key === 'questions-panel'))
+    events.push(click(expanded, n => n.key === 'questions-pin', 1.1), leave)
+    const pinned = run('session', events, undefined, 2)
+    events.push(click(pinned, n => n.key === 'questions-minimize', 2.2))
+    const minimized = run('session', events, undefined, 2.9)
+    assert.deepEqual(get(minimized, mini.key).rect, mini.rect)
+    assert.ok(!minimized.some(n => n.key === 'questions-panel'))
+})
+
+test('Desktop keeps a single stationary rail throughout question panel transitions', () => {
+    const scene = 'sidebar-sections-ends'
+    const positions = (nodes: Element[]) => nodes
+        .filter(n => n.key?.startsWith('question-msg'))
+        .map(n => [n.key, ...n.rect.slice(0, 2)])
+    const initial = run(scene)
+    const expected = positions(initial)
+    const bar = click(initial, n => n.key?.startsWith('question-msg'))
+    const events: Event[] = ['down', 'up'].map((type, i) => ({
+        ...bar, type, button: 'secondary', t: 0.5 + i * 0.1,
+    }))
+    const opened = run(scene, events, undefined, 1.1)
+    events.push(click(opened, n => n.key === 'questions-close', 1.2))
+    // A settled screenshot misses both the duplicate bars and the
+    // displaced origin during Desktop's enter and exit transitions.
+    for (const t of [0.62, 0.73, 1.29, 1.36]) {
+        assert.deepEqual(positions(run(scene, events, undefined, t)), expected, `rail at ${t}s`)
+    }
+    const closed = run(scene, events)
+    assert.ok(!closed.some(n => n.key === 'questions-panel'))
+    assert.deepEqual(positions(closed), expected)
+})
+
+test('Desktop opens a question panel, moves, resizes, filters and jumps while pinned', () => {
+    const session = run('session')
+    const bar = click(session, n => n.key?.startsWith('question-msg'))
+    const events: Event[] = ['down', 'up'].map((type, i) => ({
+        ...bar, type, button: 'secondary', t: 0.5 + i * 0.1,
+    }))
+    const get = (nodes: Element[], key: string) => required(nodes.find(n => n.key === key))
+    const panel = run('session', events)
+    const [x, y, w, h] = get(panel, 'questions-panel').rect
+    const first = required(panel.find(n => n.key?.startsWith('turn-msg')))
+    const [, buttonY, buttonWidth, buttonHeight] = get(panel, 'questions-pin').rect
+    assert.deepEqual([buttonWidth, buttonHeight], [26, 26])
+    assert.equal(buttonY - y, 7)
+    assert.equal(first.rect[1] - buttonY - buttonHeight, 2)
+    assert.equal(first.rect[3], 30)
+    assert.equal(first.label, required(session.find(n => n.key?.startsWith('question-msg'))).label)
+    assert.ok(!run('session', [...events, { t: 1, type: 'key', name: 'Escape' }])
+        .some(n => n.key === 'questions-panel'))
+    function drag(nodes: Element[], key: string, t: number, dx: number, dy: number) {
+        const pos = click(nodes, n => n.key === key)
+        for (const [i, type] of ['move', 'down', 'move', 'move', 'up'].entries()) {
+            const f = [0, 0, 0.5, 1, 1][i]
+            events.push({ type, t: t + i * 0.1, x: pos.x + dx * f, y: pos.y + dy * f })
+        }
+        return run('session', events, undefined, t + 0.7)
+    }
+    const moved = drag(panel, 'questions-move', 1, 80, 50)
+    assert.deepEqual(get(moved, 'questions-panel').rect, [x + 80, y + 50, w, h])
+    const resized = drag(moved, 'resize-se', 2, 60, 40)
+    assert.deepEqual(get(resized, 'questions-panel').rect, [x + 80, y + 50, w + 60, h + 40])
+    const pin = click(resized, n => n.key === 'questions-pin', 3)
+    events.push(pin,
+        click(resized, n => n.key === 'questions-search', 3.3),
+        { type: 'type', text: '1', t: 3.7 })
+    const filtered = run('session', events, undefined, 4)
+    assert.equal(filtered.filter(n => n.key?.startsWith('turn-msg')).length, 1)
+    const prompt = click(filtered, n => n.key === 'prompt')
+    const pointer = [
+        { ...click(filtered, n => n.key === first.key, 4.1), type: 'move' },
+        ...['move', 'down', 'up'].map((type, i) => ({ ...prompt, type, t: 4.2 + i * 0.1 })),
+    ]
+    for (const pinned of [true, false]) {
+        const before = pinned ? events : events.filter(e => e !== pin)
+        const focused = run('session', [...before, ...pointer], undefined, 4.55)
+        assert.ok(get(focused, 'prompt').focused, `composer focus before typing, pinned=${pinned}`)
+        assert.equal(focused.some(n => n.key === 'questions-outside' && n.focused), false)
+    }
+    const switchFocus = [...events, ...pointer,
+        { type: 'type', text: 'abc', t: 4.6 },
+    ]
+    const searchInput = (nodes: Element[]) =>
+        required(nodes.find(n => n.path.includes('questions-field/') && n.key === 'input'))
+    const writing = run('session', switchFocus, undefined, 5)
+    assert.ok(get(writing, 'prompt').focused)
+    assert.equal(get(writing, 'prompt').text, 'abc')
+    assert.equal(searchInput(writing).text, '1')
+    const searching = run('session', [...switchFocus,
+        click(writing, n => n.key === 'questions-field', 5.2),
+        { type: 'type', text: '2', t: 5.6 },
+    ], undefined, 6)
+    assert.ok(searchInput(searching).focused)
+    assert.equal(searchInput(searching).text, '12')
+    assert.equal(get(searching, 'prompt').text, 'abc')
+    events.push(click(filtered, n => n.key === first.key, 4.2))
+    const jumped = run('session', events, undefined, 5.5)
+    assert.ok(get(jumped, 'questions-panel'))
+    assert.ok(required(jumped.find(n => n.key?.startsWith('question-msg'))).rect[2] > 40)
+})
+
 function editColor(events: Event[], panel: Element[], time: number) {
     const input = (key: string, value: string, length: number) => {
         events.push(click(panel, (n) => n.key === 'picker-' + key, time += 0.12))
@@ -26,7 +142,7 @@ function editColor(events: Event[], panel: Element[], time: number) {
     assert.deepEqual(fields(result), ['ff0020', '255', '0', '32'])
     assert.equal(required(result.find((n) => n.key === 'picker-preview')).fill, '#ff0020ff')
 }
-// 只使用插件自身的滚动区。
+// Restrict scroll events to the plugin's own viewport.
 function scrollIntoView(nodes: Element[], find: (node: Element) => unknown) {
     const viewport = required(nodes.find((n) => n.key === 'sidebar-scroll'))
     const node = nodes.find(find)
@@ -47,10 +163,12 @@ function scrollIntoView(nodes: Element[], find: (node: Element) => unknown) {
         },
     ]
 }
-test('Desktop 切换会话导航和显示时间行时，预览在过渡帧即处于最终位置', () => {
+test('Desktop positions previews correctly throughout navigation and timestamp transitions', () => {
     const settings = run('settings', initial)
     function checkPosition(events: Event[], find: (n: Element) => boolean) {
-        // 旧版稳定后位置正确，只有点击后的过渡帧会与上一页或已收起的控件重叠。
+        // The settled layout looked correct even with the old bug. Sample
+        // the transition while controls from the previous page could still
+        // overlap the preview.
         const at = required(events.at(-1)).t
         const position = (delay: number) =>
             required(run('settings', events, undefined, at + delay).find(find)).rect.slice(0, 2)
@@ -71,7 +189,7 @@ test('Desktop 切换会话导航和显示时间行时，预览在过渡帧即处
     checkPosition([...open, toggle], sample)
     checkPosition([...open, toggle, { ...toggle, t: 2.1 }], sample)
 })
-test('Desktop 设置、批量选择与导航', () => {
+test('Desktop settings, batch selection and question navigation work together', () => {
     const settings = run('settings', initial)
     const english = settings.some((n) => n.text === 'Add')
     const copy = (zh: string, en: string) => (english ? en : zh)
@@ -299,7 +417,8 @@ test('Desktop 设置、批量选择与导航', () => {
         checkRail(dragged)
     }
     console.log('sidebar resize right and left OK')
-    // 虚拟列表仅挂载可视区附近的行，分段检查标题。
+    // Virtualization mounts only nearby rows. Inspect the headers in
+    // successive portions of the list.
     const pages = [
         sidebar,
         ...[950, 5000].map((dy) =>
@@ -325,31 +444,15 @@ test('Desktop 设置、批量选择与导航', () => {
     const batch = click(scrolled, (n) => n.label === copy('项目 · 批量选择', 'Projects · Select multiple'))
     const enterBatch = [...scrollEvents, { ...batch, t: 0.45, type: 'move' }, batch]
     const selection = run('sidebar-sections-ends', enterBatch)
-    assert.ok(selection.some((n) => n.text === copy('退出', 'Exit')))
+    assert.ok(!selection.some((n) => n.text === copy('退出', 'Exit')))
     const countRect = required(
         selection.find((n) => n.text === copy('项目 · 已选 0 个会话', 'Projects · 0 sessions selected')),
     ).rect
-    const exitRect = required(selection.find((n) => n.text === copy('退出', 'Exit'))).rect
-    assert.equal(
-        required(selection.find((n) => n.key === 'batch-toolbar')).focused,
-        false,
-        '整块工具栏不显示焦点框',
-    )
-    assert.equal(
-        required(selection.find((n) => n.key === 'batch-exit')).focusVisible,
-        false,
-        '鼠标进入批量选择时退出按钮无蓝框',
-    )
-    assert.ok(exitRect[1] >= countRect[1] + countRect[3], '退出单独占第二行')
-    assert.ok(Math.abs(exitRect[0] - countRect[0]) < 1, '退出文字与分组名左对齐')
-    assert.ok(exitRect[1] + exitRect[3] <= required(selection.find((n) => n.key === 'sidebar-scroll')).rect[1])
-    const viaExit = run(
-        'sidebar-sections-ends',
-        [...enterBatch, click(selection, (n) => n.text === copy('退出', 'Exit'), 2)],
-        undefined,
-        2.5,
-    )
-    assert.ok(viaExit.some((n) => n.key === 'sidebar-search'))
+    const bar = required(selection.find((n) => n.key === 'batch-toolbar'))
+    assert.equal(bar.focusVisible, false, '鼠标进入批量选择时工具栏无蓝框')
+    const listTop = required(selection.find((n) => n.key === 'sidebar-scroll')).rect[1]
+    assert.ok(listTop >= countRect[1] + countRect[3] && listTop - countRect[1] <= 20, '计数下方无空行')
+    assert.ok(selection.some((n) => n.key === 'sidebar-search'))
     assert.ok(!selection.some((n) => n.text === copy('全选', 'Select all')))
     const selectRow = click(
         selection,
@@ -380,11 +483,19 @@ test('Desktop 设置、批量选择与导航', () => {
         copy('标为未读', 'Mark as unread'),
         copy('归档', 'Archive'),
         copy('删除', 'Delete'),
+        copy('退出', 'Exit'),
     ])
         assert.ok(
             menu.some((n) => n.text === title),
             title,
         )
+    const viaExit = run(
+        'sidebar-sections-ends',
+        [...openBatchMenu, click(menu, (n) => n.text === copy('退出', 'Exit'), 3.1)],
+        undefined,
+        3.7,
+    )
+    assert.ok(!viaExit.some((n) => n.key === 'batch-toolbar'))
     const allSelected = run(
         'sidebar-sections-ends',
         [...openBatchMenu, click(menu, (n) => n.text === copy('全选', 'Select all'), 3.1)],
@@ -398,7 +509,7 @@ test('Desktop 设置、批量选择与导航', () => {
         undefined,
         4,
     )
-    assert.ok(dismiss.some((n) => n.key === 'sidebar-search'))
+    assert.ok(!dismiss.some((n) => n.key === 'batch-toolbar'))
     for (const events of [enterBatch, [...enterBatch, selectRow]]) {
         const exited = run(
             'sidebar-sections-ends',
@@ -407,7 +518,7 @@ test('Desktop 设置、批量选择与导航', () => {
             2.9,
         )
         assert.ok(
-            exited.some((n) => n.key === 'sidebar-search'),
+            !exited.some((n) => n.key === 'batch-toolbar'),
             'Esc 退出批量模式，事件数 ' + events.length,
         )
     }
@@ -416,10 +527,10 @@ test('Desktop 设置、批量选择与导航', () => {
     checkRail(session)
     const first = click(
         session,
-        (n) => n.key?.startsWith('question-msg') && n.label?.startsWith(copy('第 1 问', 'Question 1')),
+        (n) => n.key?.startsWith('question-msg') && n.label?.startsWith(copy('第 1/2 问', 'Question 1/2')),
     )
     const jumped = run('session', [first])
-    assert.ok(jumped.some((n) => n.label?.startsWith(copy('第 1 问', 'Question 1')) && n.rect[2] > 40))
+    assert.ok(jumped.some((n) => n.label?.startsWith(copy('第 1/2 问', 'Question 1/2')) && n.rect[2] > 40))
     console.log('timeline OK')
     const review = run('session', [click(session, (n) => n.key === 'side-toggle')])
     assert.ok(required(review.find((n) => n.key === 'timeline-area')).rect[2] < 1200)
@@ -429,7 +540,8 @@ test('Desktop 设置、批量选择与导航', () => {
         const events = [click(run(scene, [], size), (n) => n.key === 'side-toggle')]
         const divider = (nodes: Element[]) => required(nodes.find((n) => n.key === 'side-resize')).rect[0]
         const left = divider(run(scene, events, size))
-        // 故意在拖动中停顿超过 350 ms，再反向拖动，检查松手前后的位置。
+        // Pause longer than the debounce interval while still holding the
+        // divider, then reverse direction and compare both sides of release.
         const drag = ['move', 'down', 'move', 'move', 'move', 'up'].map((type, i) => ({
             type, t: [1, 1.1, 1.2, 1.9, 2.2, 2.3][i],
             x: left + 4 + [0, 0, 120, -90, -180, -180][i], y: 340,

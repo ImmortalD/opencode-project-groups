@@ -30,7 +30,7 @@ function statusHost(data: object[], known: object[] = [], now = () => 100) {
             .sessions.map((x: { id: string; pending: boolean; error: boolean }) => [x.id, x.pending, x.error])
     return { host, emit, flags, calls, changes: () => changes }
 }
-test('展示快照复用时仍识别原地改名、同数量替换及提前到达的运行状态', async () => {
+test('Cached snapshots detect in-place renames, equal-size replacements and early busy changes', async () => {
     const session = { id: 'a', serverId: 'local', title: 'one', busy: false }
     const { host } = statusHost([{ id: 'a' }], [session])
     await host.refresh()
@@ -45,7 +45,7 @@ test('展示快照复用时仍识别原地改名、同数量替换及提前到�
     session.id = 'b'
     assert.equal(host.snapshot(true).sessions.length, 2)
 })
-test('已展示的重复通知不触发刷新；状态更新与先于列表的改名通知不能丢失', async () => {
+test('Duplicate notifications skip redraws without losing status changes or early renames', async () => {
     const s = { id: 'a', serverId: 'local', busy: false, title: 'A', status: 'idle' }
     const { host, changes } = statusHost([{ id: 'a' }], [s])
     await host.refresh()
@@ -64,7 +64,7 @@ test('已展示的重复通知不触发刷新；状态更新与先于列表的�
     assert.equal(host.snapshot(true).sessions[0].error, true)
     assert.equal(changes(), n + 3)
 })
-test('相同接口响应不重绘，时间、未读、项目归属、替换和宿主更新仍生效', async () => {
+test('Identical responses skip redraws while timing, unread, membership, replacement and host changes propagate', async () => {
     const row = { id: 'a', title: 'A', projectID: 'p', time: { updated: 10, idle: 5, viewed: 0 } }
     const local = { id: 'b', serverId: 'local', title: 'B', busy: true }
     const { host, changes, calls } = statusHost([row], [local])
@@ -93,7 +93,7 @@ test('相同接口响应不重绘，时间、未读、项目归属、替换和�
         last = next
     }
 })
-test('再次对话从零计时，列表先于变更通知更新也不计入空闲时间', async () => {
+test('New runs exclude idle time even when the list updates before the event', async () => {
     let now = 90000
     const session = { id: 'a', serverId: 'local', busy: false }
     const { host } = statusHost([{ id: 'a', time: { busy: 10000, idle: 20000 } }], [session], () => now)
@@ -115,7 +115,7 @@ test('再次对话从零计时，列表先于变更通知更新也不计入空�
     assert.equal(row().started, now)
 })
 
-test('上一轮的忙碌快照迟到时不覆盖本轮起点，加载时已运行的会话保留真实时间', async () => {
+test('Late busy snapshots cannot replace the current start or distort runs already in progress', async () => {
     let now = 20000
     const session = { id: 'a', serverId: 'local', busy: true }
     const { host } = statusHost([{ id: 'a', time: { busy: 10000 } }], [session], () => now)
@@ -132,7 +132,7 @@ test('上一轮的忙碌快照迟到时不覆盖本轮起点，加载时已运�
     assert.equal(start(), 90000)
 })
 
-test('会话列表只统计已失败的运行，忙碌、被打断及旧数据不算错误', async () => {
+test('Only completed failures count as errors, excluding busy, interrupted and stale results', async () => {
     const h = statusHost([
         { id: 'a', outcome: 'failed' },
         { id: 'b', outcome: 'interrupted' },
@@ -148,7 +148,7 @@ test('会话列表只统计已失败的运行，忙碌、被打断及旧数据�
     ])
     assert.deepEqual(h.calls, ['/api/project', '/api/session?archived=false&limit=100'])
 })
-test('主会话等待授权后切换问题仍冻结，恢复和结束耗时均扣除等待', async () => {
+test('Switching from permission to question keeps the timer paused and excludes both waits', async () => {
     let now = 35000
     const s = { id: 'a', serverId: 'local', busy: true, status: 'busy' }
     const { host } = statusHost([{ id: 'a', time: { busy: 10000 } }], [s], () => now)
@@ -182,7 +182,7 @@ test('主会话等待授权后切换问题仍冻结，恢复和结束耗时均�
     host.observe(s)
     assert.equal(row().started, now)
 })
-test('多层子代理等待时主计时增长；父子同时请求授权时只扣除父级等待', async () => {
+test('Nested agent waits leave the parent running and overlapping requests deduct only parent time', async () => {
     let now = 2000
     const s = { id: 'a', serverId: 'local', busy: true, status: 'busy' }
     const { host, emit } = statusHost([
@@ -210,7 +210,7 @@ test('多层子代理等待时主计时增长；父子同时请求授权时只�
     now += 3000
     assert.equal(now - row().started, 9000)
 })
-test('GUI 实时状态覆盖旧结果，回答、恢复及重试时立即清除标记', async () => {
+test('Live GUI status supersedes stale outcomes and clears flags on answer, resume or retry', async () => {
     const s: { id: string; serverId: string; busy: boolean; status?: string } = {
         id: 'a',
         serverId: 'local',
@@ -225,7 +225,7 @@ test('GUI 实时状态覆盖旧结果，回答、恢复及重试时立即清除�
         assert.deepEqual(h.flags(), [['a', status.startsWith('waiting-'), status === 'error']])
     }
 })
-test('旧宿主按请求分别解除授权和表单，忽略其他服务器，运行结束清空等待', async () => {
+test('Legacy hosts resolve requests individually, ignore foreign events and clear waits on completion', async () => {
     const h = statusHost([{ id: 'a' }], [{ id: 'a', serverId: 'local', busy: false }])
     await h.host.refresh()
     const data = { sessionID: 'a', id: 'f' }
@@ -248,7 +248,7 @@ test('旧宿主按请求分别解除授权和表单，忽略其他服务器，�
     assert.ok(h.changes() > 1)
     assert.equal(h.calls.length, 2)
 })
-test('scratch 内部标识不进入项目、最近，支持无项目搜索', () => {
+test('Scratch sessions stay out of Projects and Recent and match projectless searches', () => {
     const id = 'scratch-5f6ec011-61dd-4cea-8576-3e85315e9c7a'
     const snap = { server: 'local', projects: [{ id }], sessions: [{ id: 'x', title: 'chat', projectId: id }] }
     const g = groups(snap)
@@ -256,7 +256,7 @@ test('scratch 内部标识不进入项目、最近，支持无项目搜索', () 
     assert.equal(load('./core/query').search(snap, { scope: 2, text: 'chat' }).rows.length, 1)
 })
 
-test('项目按 ID 隔离，保留空项目，对话不进入最近', () => {
+test('Projects remain distinct by ID, retain empty entries and exclude standalone chats from Recent', () => {
     const g = groups({
         server: 'local',
         projects: [
@@ -280,7 +280,7 @@ test('项目按 ID 隔离，保留空项目，对话不进入最近', () => {
     assert.equal(g.chats[0].key, g.running[0].key)
 })
 
-test('另一服务器的同名活动会话不能清除本服务器未读', async () => {
+test('Active sessions on other servers cannot clear local unread flags for matching IDs', async () => {
     const app = fixture()
     await app.ready
     const { Sessions } = app.services
@@ -290,7 +290,7 @@ test('另一服务器的同名活动会话不能清除本服务器未读', async
     Sessions.Changed.Fire({ id: 'a', serverId: 'local', busy: false })
     assert.ok(app.render().some((n) => n.key === 'unread-local:a'))
 })
-test('新建对话先获取 scratch 目录，再打开无项目草稿', async () => {
+test('New chats obtain a scratch directory before opening a projectless draft', async () => {
     const calls: { method: string; path: string; opts: unknown }[] = [],
         opened: object[] = []
     const services = {
@@ -316,7 +316,7 @@ test('新建对话先获取 scratch 目录，再打开无项目草稿', async ()
     assert.equal(calls[0].method, 'POST')
     assert.deepEqual(opened, [{ server: 'local', directory: 'D:/scratch/example' }])
 })
-test('scratch 失败或服务器切换后不打开默认项目草稿', async () => {
+test('Scratch failures and server switches never open a default-project draft', async () => {
     let server = 'local',
         release!: (data: { ok: boolean; json: object }) => void
     const opened = [],
@@ -342,7 +342,7 @@ test('scratch 失败或服务器切换后不打开默认项目草稿', async () 
     assert.equal(await pending, null)
     assert.equal(opened.length, 0)
 })
-test('晚到的项目不能污染新服务器，会话和草稿使用明确的服务器', async () => {
+test('Late projects cannot leak across servers and session and draft opens specify the server', async () => {
     let server = 'local',
         release!: () => void,
         opened

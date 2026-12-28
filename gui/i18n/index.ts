@@ -1,9 +1,16 @@
-// 仅从英文目录推导键类型；运行时由 Desktop 读取 locales、选择复数形式并回退英文。
+// Infer keys from the English catalog at compile time. Desktop
+// loads translations, selects plural forms and falls back to
+// English at runtime.
 type Catalog = typeof import('../locales/en.json')
+
+// Callers supply a base key and count. Strip plural suffixes so
+// code cannot accidentally force the English form in another language.
 type PluralKey<K> = K extends `${infer Base}.other` ? Base : never
 type Message = Exclude<keyof Catalog, `${string}.one` | `${string}.other`> | PluralKey<keyof Catalog>
 let i18n: I18nService
 
+// Bind the window language service before building any labels.
+// Language changes need a redraw even when preferences are unchanged.
 export function bindLanguage(ctx: WindowContext, invalidate: () => void) {
     i18n = ctx.GetService('I18n')
     i18n.Changed.Connect(invalidate)

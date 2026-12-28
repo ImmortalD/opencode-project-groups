@@ -2,7 +2,7 @@ import { required } from '../helpers/required.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fixture } from '../helpers/fixture.ts'
-test('选择目录后添加，重载后仍隐藏，移除恢复且不写会话', async () => {
+test('Hidden folders survive reload and removing a rule restores sessions without writing to them', async () => {
     const a = fixture({
         beforeInit: (s) => {
             s.Workspace = { PickDirectoryAsync: async () => 'D:\\demo' }
@@ -25,7 +25,7 @@ test('选择目录后添加，重载后仍隐藏，移除恢复且不写会话',
     assert.deepEqual([...a.writes, ...b.writes], [])
 })
 
-test('手动回车添加时拒绝相对路径、重复路径及已覆盖子目录', async () => {
+test('Manual folder entry rejects relative paths, duplicates and already covered subfolders', async () => {
     const a = fixture()
     await a.ready
     const field = a.render('groups').find((x) => x.key === 'hidden-path')

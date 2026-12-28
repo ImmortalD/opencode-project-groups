@@ -6,14 +6,14 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { replay } from '../helpers/desktop.ts'
-test('Desktop TSX 子组件、布局与点击', (t) => {
+test('Desktop lays out TSX children and handles clicks', (t) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pg-tsx-'))
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
     const run = replay(dir).bind(null, 'sidebar-sections-ends')
 
     fs.writeFileSync(
         path.join(dir, 'plugin.toml'),
-        'id="pg-tsx-check"\nname="TSX"\nversion="0.1.0"\ncontract="1.26"\nentry="init.ts"',
+        'id="pg-tsx-check"\nname="TSX"\nversion="0.1.0"\ncontract="1.22"\nentry="init.ts"',
     )
     fs.writeFileSync(
         path.join(dir, 'init.ts'),

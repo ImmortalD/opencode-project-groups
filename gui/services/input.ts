@@ -1,8 +1,8 @@
-import { sessionKey } from '../core/keys'
-// 「正在输入」状态：只使用宿主官方 API。
-// 宿主 Composer 服务只暴露当前活动会话的输入框，没有查询全部会话草稿的接口。
-// 插件监听当前活动输入框的实时状态，把“哪些会话有未发送内容”记在自己的 Store 中
-// （随插件偏好一起持久化，跨重启保留、跨窗口共享），切换会话时重新校准。
+import { draftId, sessionKey } from '../core/keys'
+
+// Composer exposes only the active editor. Remember which sessions
+// have unsent content so inactive rows can still show a typing
+// indicator. Store only identities; Desktop owns the text and attachments.
 
 interface InputTarget {
   key: string
@@ -10,13 +10,17 @@ interface InputTarget {
   draft: boolean
 }
 
-// 宿主切换会话与恢复草稿是异步的；延迟均以秒为单位。
+// Routing and composer restoration are asynchronous. All task
+// delays below are in seconds and apply to different points in
+// that lifecycle.
 const STARTUP_DELAY = 0.2
 const RESTORE_DELAY = 0.25
 const SUBMIT_DELAY = 0.3
 const CALIBRATION_INTERVAL = 30
 
 function connectInput(ctx: WindowContext, invalidate: () => void) {
+  // Composer and tab capabilities vary by Desktop version. A missing
+  // optional service should disable only the behavior that relies on it.
   const svc = (name: string): any => {
     try {
       return (ctx.GetService as (key: any) => any)(name)
@@ -27,6 +31,9 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
   const composer = svc('Composer')
   const sessions = svc('Sessions')
   const tabs = svc('Tabs')
+  // Accept a store only if it supports both reading and writing. The
+  // current window can still track input changes in memory without
+  // durable storage.
   const store = (() => {
     try {
       const value = svc('Store')?.Value?.('input', [])
@@ -38,13 +45,17 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
 
   const remembered = new Set<string>()
   let written = ''
-  let draft = false
+  // Tab IDs are local to this window. Keep draft indicators in memory
+  // so another window cannot mistake a reused tab ID for its own draft.
+  const pending = new Set<string>()
   let timer: TaskHandle | null = null
 
   function load(raw: unknown): Set<string> {
     return new Set(Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && !!x) : [])
   }
 
+  // Store snapshots represent sets, so a change of serialization
+  // order alone should not cause a redraw of every group.
   function replace(next: Set<string>): boolean {
     let changed = next.size !== remembered.size
     if (!changed) for (const key of next) if (!remembered.has(key)) changed = true
@@ -54,6 +65,9 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
     return true
   }
 
+  // Canonical ordering gives equivalent sets the same signature
+  // across windows. Compare against the last successful write to
+  // avoid echoing unchanged state.
   function persist() {
     if (!store) return
     const list = Array.from(remembered).sort()
@@ -63,7 +77,8 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
       store.Set(list)
       written = next
     } catch {
-      // 保留上次成功写入的签名；暂时无法写入时，仍在本窗口显示当前输入状态。
+      // Keep the previous signature when persistence fails. The in-memory
+      // indicator remains usable and a later write can retry the change.
     }
   }
 
@@ -71,6 +86,9 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
     replace(load(store.Get()))
     written = JSON.stringify(Array.from(remembered).sort())
     try {
+      // Another window may have updated a session that is inactive here.
+      // Apply the full incoming set without writing the same values
+      // back to Store.
       store.Changed?.Connect?.((raw: unknown) => {
         const incoming = load(raw)
         const signature = JSON.stringify(Array.from(incoming).sort())
@@ -81,6 +99,9 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
     } catch {}
   }
 
+  // The sidebar cares about the transition between empty and
+  // nonempty. Further keystrokes in a nonempty editor need neither a
+  // repaint nor a storage write.
   function mark(key: string, value: boolean) {
     if (value) {
       if (remembered.has(key)) return
@@ -93,6 +114,9 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
     persist()
   }
 
+  // During navigation the host may expose a composer object with no
+  // active editor. Treat that interval as unknown so it cannot clear
+  // a remembered indicator.
   function composerActive(): boolean {
     if (!composer) return false
     try {
@@ -102,6 +126,9 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
     }
   }
 
+  // Prefer IsEmpty because a composer with attachments can have no
+  // text. Older hosts exposing only Text can report only the textual
+  // part of a draft.
   function readComposer(): boolean {
     if (!composer) return false
     try {
@@ -125,9 +152,13 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
     }
   }
 
+  // Check the active draft first. Sessions.Routed can still identify
+  // the previous conversation during a tab switch, and assigning
+  // input to it would color the wrong row.
   function target(): InputTarget | null {
     const tab = activeTab()
-    if (tab?.kind === 'draft') return { key: '', id: '', draft: true }
+    if (tab?.kind === 'draft' && !tab.sessionId)
+      return { key: sessionKey(tab.server, draftId(tab.id)), id: tab.id, draft: true }
     let routed: any
     try {
       routed = sessions?.Routed?.()
@@ -142,31 +173,30 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
     return null
   }
 
-  function flipDraft(next: boolean) {
-    if (draft === next) return
-    draft = next
+  // Draft indicators use the same transition rule as persisted
+  // sessions but never enter the shared set of server session IDs.
+  function flipDraft(key: string, next: boolean) {
+    if (pending.has(key) === next) return
+    if (next) pending.add(key)
+    else pending.delete(key)
     invalidate()
   }
 
-  // strong=true 表示来自输入事件或二次校准的空值可以清掉记录；
-  // 切会话后的首次校准读到空值时，草稿可能还没载入，先保留记录稍后再确认。
+  // A first read after navigation may see an empty editor before its
+  // draft loads. Only an explicit input event or a later strong check
+  // may clear the previous record.
   function syncActive(strong = false) {
     if (!composer) return
     const active = composerActive()
     const cur = target()
-    if (cur?.draft) {
-      flipDraft(active && readComposer())
-      return
-    }
-    if (!active || !cur) {
-      flipDraft(false)
-      return
-    }
-    flipDraft(false)
-    if (readComposer()) mark(cur.key, true)
-    else if (strong) mark(cur.key, false)
+    if (!active || !cur) return
+    const value = readComposer()
+    if (value || strong) (cur.draft ? flipDraft : mark)(cur.key, value)
   }
 
+  // Resolve the active target when the delay expires. A callback
+  // scheduled before another tab switch must never assign the new
+  // editor's content to the old tab.
   function scheduleSync(seconds: number, strong: boolean) {
     if (typeof task === 'undefined' || !task?.delay) {
       syncActive(strong)
@@ -175,6 +205,9 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
     task.delay(seconds, () => syncActive(strong))
   }
 
+  // Show existing content as soon as it is available. Wait for
+  // restoration before treating an empty composer as evidence that
+  // the user cleared it.
   function calibrate() {
     scheduleSync(0, false)
     scheduleSync(RESTORE_DELAY, true)
@@ -187,14 +220,28 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
   }
 
   connect(composer?.TextChanged, () => syncActive(true))
+  // Submission can replace a draft tab with a real session. Clear the
+  // submitting identity immediately and check the active composer
+  // again after routing settles.
   connect(composer?.Submitted, () => {
     const cur = target()
-    if (cur?.draft) flipDraft(false)
+    if (cur?.draft) flipDraft(cur.key, false)
     else if (cur?.key) mark(cur.key, false)
     scheduleSync(SUBMIT_DELAY, true)
   })
   connect(sessions?.RoutedChanged, () => calibrate())
-  connect(tabs?.Changed, () => calibrate())
+  connect(tabs?.Changed, () => {
+    // Drop indicators for both closed drafts and tabs that acquired a
+    // session ID. Restrict cleanup to pending tabs so ordinary sessions
+    // retain their saved state.
+    if (pending.size) {
+      const open = new Set<string>((tabs.List() as TabInfo[])
+        .filter((t) => t.kind === 'draft' && !t.sessionId)
+        .map((t) => sessionKey(t.server, draftId(t.id))))
+      for (const key of pending) if (!open.has(key)) pending.delete(key)
+    }
+    calibrate()
+  })
 
   function cancelTimer() {
     try {
@@ -203,11 +250,15 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
     timer = null
   }
 
+  // Keep a single recurring check for host-side edits that do not
+  // emit a text event. The window disposal handler owns cancellation
+  // of the outstanding task.
   function scheduleTimer() {
     if (typeof task === 'undefined' || !task?.delay) return
     timer = task.delay(CALIBRATION_INTERVAL, () => {
       timer = null
-      // 定时轻量校准当前会话，避免输入框被插件之外的操作改写后状态停留。
+      // Reconcile external edits against the active composer only.
+      // Reading other drafts would require opening their tabs.
       syncActive(true)
       scheduleTimer()
     })
@@ -217,7 +268,8 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
     cancelTimer()
   }
 
-  // 启动后延迟做一次弱校准，只补记已有内容，不贸然清除 Store 里保存的记录。
+  // Start with a weak read so restored text can add an indicator
+  // without erasing stored flags during startup.
   scheduleSync(STARTUP_DELAY, false)
   scheduleTimer()
   connect(ctx.Disposing, stop)
@@ -226,8 +278,8 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
     has(serverId: string, id: string) {
       return remembered.has(sessionKey(serverId ?? '', id))
     },
-    draftActive() {
-      return draft
+    draftHas(server: string, tab: string) {
+      return pending.has(sessionKey(server, draftId(tab)))
     },
     stop,
   }

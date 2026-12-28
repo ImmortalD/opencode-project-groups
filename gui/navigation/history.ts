@@ -1,5 +1,9 @@
 import { sessionKey } from '../core/keys'
 import { tr } from '../i18n/index'
+
+// The user message is the jump target. Keep all reply IDs as
+// aliases so scrolling through any part of an answer highlights its
+// originating question.
 interface Question {
     id: string
     ids: string[]
@@ -11,8 +15,14 @@ interface HistoryPage {
     data?: { id: string; type: string; text?: string; time?: { created?: number } }[]
     cursor?: { next?: string }
 }
-// 悬停提示中每段最多保留 220 个字符，避免长提问遮住聊天正文。
-const PREVIEW_CHARS = 220
+
+// Limit each tooltip excerpt to 220 characters so a long exchange
+// leaves the conversation visible.
+export const PREVIEW_CHARS = 220
+
+// Walk turns in timeline order. Several assistant messages may
+// belong to one question; ignore leading replies when the loaded
+// slice begins in the middle of a turn.
 function questions(turns: TurnSummary[]) {
     const rows = []
     let last
@@ -21,7 +31,8 @@ function questions(turns: TurnSummary[]) {
             last = {
                 id: t.messageId,
                 ids: [t.messageId],
-                question: String(t.text || '').slice(0, PREVIEW_CHARS),
+                // Search needs the entire question. Only its display excerpt is clipped.
+                question: String(t.text || ''),
                 timestamp: t.timestamp || 0,
                 answer: '',
             }
@@ -34,11 +45,17 @@ function questions(turns: TurnSummary[]) {
     return rows
 }
 
+// Keep history per server and session. The timeline exposes only
+// loaded turns, while the rail also needs earlier questions
+// outside that window.
 export function questionHistory(server: ServerService, redraw: () => void) {
     const histories = new Map<string, Question[]>(),
         loading = new Set<string>()
     function loadHistory(s: Session, force = false) {
         const hkey = sessionKey(s.serverId, s.id)
+        // Route changes and redraws can ask for the same history while a
+        // page is in flight. A forced refresh bypasses cached data but
+        // still shares the outstanding request.
         if (loading.has(hkey)) return
         const old = histories.get(hkey)
         if (old && !force) return
@@ -47,9 +64,14 @@ export function questionHistory(server: ServerService, redraw: () => void) {
             try {
                 if (server.IsLive && !server.IsLive()) throw Error('offline')
                 const path = '/api/session/' + server.EncodeUri(s.id) + '/message'
+                // These pages contain only user messages. Preserve answer previews
+                // from earlier turns when refreshing the question list.
                 const previous = new Map((old || []).map((r) => [r.id, r.answer]))
                 const rows = [],
                     seen = new Set()
+                // Track message IDs and cursors separately. Overlapping pages can
+                // contain valid new questions even when their first rows have
+                // already been seen.
                 const cursors = new Set()
                 let url = path + '?limit=100&order=asc&type=user'
                 while (url) {
@@ -64,16 +86,22 @@ export function questionHistory(server: ServerService, redraw: () => void) {
                         rows.push({
                             id: m.id,
                             ids: [m.id],
-                            question: String(m.text || '').slice(0, PREVIEW_CHARS),
+                            question: String(m.text || ''),
                             timestamp: m.time?.created || 0,
                             answer: previous.get(m.id) || '',
                         })
                     }
+                    // Follow the server's cursor until the stream ends or repeats. A
+                    // fixed page limit would silently remove navigation targets from
+                    // long conversations.
                     const next = res.json?.cursor?.next
                     if (!next || !data.length || cursors.has(next)) break
                     cursors.add(next)
                     url = path + '?limit=100&type=user&cursor=' + server.EncodeUri(next)
                 }
+                // Publish only a complete page sequence. On failure retain the
+                // previous good history and still allow the live timeline to supply
+                // recent questions.
                 histories.set(hkey, rows)
             } catch {
                 if (!histories.has(hkey)) histories.set(hkey, [])

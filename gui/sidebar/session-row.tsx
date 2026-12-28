@@ -8,6 +8,9 @@ import type { dragController, Target } from './drag'
 import type { sessionList } from './session-list'
 import { sessionContent } from './session-content'
 
+// A virtual row can be mounted later than the list was assembled.
+// Keep access to the active batch and selection through callbacks
+// for that reason.
 interface RowContext {
   host: Host
   ops: ReturnType<typeof actions>
@@ -21,6 +24,9 @@ interface RowContext {
   selected: (row: Row) => boolean
 }
 
+// Combine one session with its list-specific layout and gestures. A
+// session displayed in Recent can have a different order and
+// appearance under its project.
 export function sessionRow(
   context: RowContext,
   list: ReturnType<typeof sessionList>,
@@ -31,7 +37,8 @@ export function sessionRow(
   const { key, listKey, group, config, height, indent, sorted, move } = list
   const title = row.title || tr('session.new')
   const batch = context.batch()
-  // 分组时已把项目名写入会话；独立会话不需要再遍历所有项目。
+  // Grouping already resolved the project name. Standalone sessions
+  // can use the fallback label without searching the project list again.
   const { help, children } = sessionContent(
     host,
     ops,
@@ -45,6 +52,9 @@ export function sessionRow(
     !!batch,
     context.animateRunning,
   )
+  // Read the batch at press time. The row owns the toggle and its
+  // checkbox is presentational, so clicking either area changes
+  // selection exactly once.
   const press = () => {
     const current = context.batch()
     if (!current) return ops.opened(row)
@@ -55,14 +65,19 @@ export function sessionRow(
   }
   const manual = !searching && !batch
   const lifted = drag.lifted(listKey, row.key)
+  // Include the list identity in the native row key. Different
+  // appearances of the same session need separate focus, hover
+  // and drag targets.
   const wrapper: UiFrameProps = {
-    key: key + '-' + row.key,
+    key: key + '-' + (row.draftTab ? row.id : row.key),
     w: 'full',
     cursor: lifted ? 'grabbing' : 'default',
     onPress: press,
     onContextMenu: batch ? context.batchMenu : (event) => ops.menu(event, row, sorted),
   }
-  // 可拖动行由外层处理右键和抬升，内层接收拖动事件。搜索和批量模式只需一层。
+  // For draggable rows, the outer frame owns the context menu and
+  // stacking while the inner row handles the gesture. Search and
+  // batch rows need only one layer.
   const content = manual ? ui.row : ui.frame
   const node = content(
     {

@@ -6,6 +6,9 @@ import { badge, style, patterns, palette, showInitial } from '../components/icon
 import { card } from '../components/forms'
 import { button, weak, check, select } from '../components/controls'
 import type { picker } from '../components/color'
+
+// Keep search text and pending edits local to this window. Changing
+// a filter must never modify the saved badge for a project.
 export function iconSettings(
   ctx: WindowContext,
   host: Host,
@@ -58,6 +61,8 @@ export function iconSettings(
         </row>
       </col>,
     )
+    // Filter on the resolved appearance, including the global initials
+    // rule. A project can change category without gaining a local override.
     const filtered = []
     for (const x of g.projects) {
       const v = style(p, x),
@@ -68,6 +73,8 @@ export function iconSettings(
           : kind === 1
             ? tr('icons.initial')
             : tr('icons.solid')
+      // Search the same descriptive fields the user sees, including the
+      // localized pattern name and the hexadecimal color.
       if (
         (filter && filter !== kind) ||
         ![x.name, x.directory, v.color, type].join(' ').toLowerCase().includes(input.Text().toLowerCase())
@@ -114,6 +121,8 @@ export function iconSettings(
     else nodes.push(weak(tr('icons.empty')))
   }
 
+  // Rebuild the modal from the pending style and current picker
+  // value. Closing it without saving simply discards that pending state.
   function iconEditor() {
     const p = store.get()
     if (!draft) return null
@@ -125,6 +134,9 @@ export function iconSettings(
       host.svc('Dialog').Close()
     }
     const value = { ...draft.value, color: colors.value() }
+    // Resolve the default color with overrides temporarily removed.
+    // This previews a reset without clearing other projects or
+    // committing the change.
     const reset = () => {
       draft!.value = { ...value, shape: 0 }
       colors.sync(style({ ...p, icons: {} }, project).color)
@@ -213,7 +225,8 @@ export function iconSettings(
     onDismiss: () => {
       draft = null
     },
-    // 弹窗里的输入框需要宿主在焦点变化时重新渲染。
+    // Focus and caret changes need a fresh native editor tree even when
+    // no saved preferences changed.
     render: iconEditor,
   })
   return icons

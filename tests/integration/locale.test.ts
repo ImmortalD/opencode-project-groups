@@ -7,7 +7,7 @@ import { fixture } from '../helpers/fixture.ts'
 import en from '../../gui/locales/en.json' with { type: 'json' }
 import zh from '../../gui/locales/zh.json' with { type: 'json' }
 
-test('中英文目录的键、占位符和复数形式一致', () => {
+test('English and Chinese catalogs agree on keys, placeholders and plural forms', () => {
     assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort())
     function placeholders(message: string) {
         assert.ok(message.trim())
@@ -79,7 +79,7 @@ test('English menus and batch selection use singular and plural forms', async ()
     assert.equal(items[0].title, 'Select all')
     assert.ok(a.render().some((n) => n.text === 'Recent · 1 session selected'))
 })
-test('英文设置页各分区、项目图案与导航不残留中文', async () => {
+test('English settings, project patterns and navigation contain no Chinese labels', async () => {
     const a = localized('en-GB')
     await a.ready
     const page = () => a.render('groups')
@@ -101,7 +101,7 @@ test('英文设置页各分区、项目图案与导航不残留中文', async ()
     required(page().find((n) => n.kind === 'tabs')).onChange({ value: 'nav' })
     check(page())
 })
-test('拉丁字符按半角估算，英文标题在宽侧栏不会过早折叠汇总', () => {
+test('Half-width Latin estimates keep English summaries expanded in wide sidebars', () => {
     const { textWidth } = load('./constants/metrics')
     assert.equal(textWidth('项目', 14), 28)
     assert.ok(textWidth('Projects', 14) < 60)

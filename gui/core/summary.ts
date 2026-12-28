@@ -14,9 +14,12 @@ import { valid } from './color'
 import { isLegacyColor } from './migrations'
 import { plainObject, uniqueStrings, type Raw } from './values'
 
+// Rebuild the ordering independently of visibility. Hidden items
+// keep their positions for the next time they are enabled.
 function summaryOrder(saved: unknown, items: SummaryKey[]) {
     const order = uniqueStrings(saved).filter((key): key is SummaryKey => items.some((item) => item === key))
-    // 只插入旧配置缺少的项；保留其余项目的手动顺序。
+    // Insert only missing entries and preserve the user's relative
+    // order. Keep Running and Unread together and place typing before totals.
     for (const key of items) {
         if (order.includes(key)) continue
         if (key === STATUS.UNREAD && order.includes(STATUS.RUNNING))
@@ -33,13 +36,17 @@ function summaryOrder(saved: unknown, items: SummaryKey[]) {
 
 function summaryParts(saved: unknown, key: SummaryKey, badge: boolean, version: number): SummaryPart[] {
     if (!Array.isArray(saved)) return PARTS.slice()
-    // v7 给数量汇总增加图标，仅升级完全匹配旧默认的部件顺序。
+    // Version seven added icons to counts. Only upgrade the exact
+    // previous default sequence so custom orders and empty selections survive.
     if (version < 7 && !isStatus(key) && saved.length === 2 && saved[0] === PART.NUMBER && saved[1] === PART.TEXT)
         return PARTS.slice()
     const parts = badge ? saved.map((value) => (value === 'icon' ? PART.ICON : value)) : saved
     return uniqueStrings(parts).filter((value): value is SummaryPart => PARTS.some((part) => part === value))
 }
 
+// Resolve visibility, part order and color independently for each
+// metric. Header and project settings can share a metric without
+// sharing overrides.
 export function summaryConfig<K extends SummaryField>(
     raw: Raw,
     field: K,
@@ -57,6 +64,9 @@ export function summaryConfig<K extends SummaryField>(
     for (const key of items) {
         const badge = key === STATUS.UNREAD && group !== GROUP.UNREAD
         const hidden = badge && group === GROUP.CHATS
+        // Older versions stored the unread badge under different names on
+        // project rows and group headers. Prefer the newer per-item value
+        // whenever present.
         const legacy = field === 'projectSummary' ? 'itemUnread' : 'unread'
         const oldColor = hidden ? raw.color : raw[legacy + 'Color']
         const color = savedColors[key] ?? (badge ? oldColor : undefined)
@@ -64,7 +74,8 @@ export function summaryConfig<K extends SummaryField>(
         parts[key] = summaryParts(savedParts[key] ?? (badge ? raw[legacy] : undefined), key, badge, version)
         colors[key] = valid(color) && !isLegacyColor(version, group, key, color) ? color : defaults[key]
     }
-    // 磁盘上使用 headerSummaryParts 等扁平键，保留现有格式。
+    // Keep flat preference keys such as headerSummaryParts so existing
+    // installations can read the saved layout.
     return {
         [field]: summaryOrder(raw[field], items),
         [field + 'Shown']: shown,
@@ -73,6 +84,8 @@ export function summaryConfig<K extends SummaryField>(
     } as Summary<K>
 }
 
+// Present the flat fields as a common view for rendering and
+// editing. Project-specific fields may be absent on other groups.
 export function readSummary(config: Config, field: SummaryField) {
     return {
         order: config[field] ?? [],

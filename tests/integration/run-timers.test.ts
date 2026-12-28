@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fixture } from '../helpers/fixture.ts'
 
-test('主会话暂停跨重启保持 00:25，恢复后续计且不会逐秒写入', async () => {
+test('A paused parent retains 00:25 across restarts and resumes without per-second writes', async () => {
     let now = 35000
     const session = { id: 'a', title: '授权测试', serverId: 'local', busy: true, status: 'waiting-permission' }
     let busy = 10000
@@ -45,7 +45,7 @@ test('主会话暂停跨重启保持 00:25，恢复后续计且不会逐秒写�
     assert.ok(next.has('00:05'))
 })
 
-test('重启时接口仍显示上次空闲，使用已保存的本轮起点', async () => {
+test('Restart uses the saved run start while the API still reports the previous idle time', async () => {
     const app = fixture({
         stores: { timers: [{ key: 'local:a', start: 75000, waited: 0 }] },
         beforeInit(s) {

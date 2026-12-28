@@ -32,11 +32,12 @@ function overlayFixture(extra: import('../helpers/fixture.ts').Options = {}) {
     })
 }
 
-test('侧栏滚动、相同布局和导航高亮不重读时间轴，时间轴更新后重新合并', async () => {
+test('Scrolling, unchanged layout and highlights reuse history until the timeline changes', async () => {
     let reads = 0
     const a = overlayFixture({
         cacheMemo: true,
-        // tick 会同时推进所有定时器；关闭时间行以单独验证布局信号。
+        // A tick advances every timer. Disable timestamp rows to isolate
+        // layout notifications.
         seed: { config: { projects: { line: false }, recent: { line: false } } },
         beforeInit(s) {
             s.Timeline.Turns = () => {
@@ -68,7 +69,7 @@ test('侧栏滚动、相同布局和导航高亮不重读时间轴，时间轴�
     assert.equal(reads, count + 1)
 })
 
-test('横杆在非会话路由早退前仍订阅重绘信号', async () => {
+test('Navigation subscribes to redraws before returning on non-session routes', async () => {
     let reads = 0
     const app = fixture({
         onSignalVersionRead: () => reads++,
@@ -83,7 +84,7 @@ test('横杆在非会话路由早退前仍订阅重绘信号', async () => {
     assert.ok(reads > before)
 })
 
-test('横杆使用宿主逻辑矩形并响应BoundsChanged', async () => {
+test('The rail follows logical host bounds and BoundsChanged events', async () => {
     const app = overlayFixture()
     await app.ready
     const rail = () =>
@@ -99,7 +100,7 @@ test('横杆使用宿主逻辑矩形并响应BoundsChanged', async () => {
     assert.equal(required(rail()).pin.left, 246)
 })
 
-test('布局快照缓存并由BoundsChanged失效', async () => {
+test('BoundsChanged invalidates the cached layout snapshot', async () => {
     const app = overlayFixture()
     const read = app.services.Layout.Bounds
     let reads = 0
@@ -120,7 +121,7 @@ test('布局快照缓存并由BoundsChanged失效', async () => {
     assert.equal(reads, first * 2)
 })
 
-test('时间轴连续更新合并为一次重绘，不订阅输入框焦点', async () => {
+test('Timeline bursts trigger one redraw without subscribing to composer focus', async () => {
     let focusConnected = false
     const app = overlayFixture({
         beforeInit: (s) => {
@@ -145,7 +146,7 @@ test('时间轴连续更新合并为一次重绘，不订阅输入框焦点', as
     assert.equal(app.pendingDelays() - before, 1)
 })
 
-test('缺少必需边界时不渲染横杆', async () => {
+test('Missing required bounds suppress the rail', async () => {
     const app = overlayFixture()
     await app.ready
     app.clearBounds('timelineContent')
@@ -162,7 +163,7 @@ test('缺少必需边界时不渲染横杆', async () => {
     )
 })
 
-test('边界不可用时不保留旧横杆位置', async () => {
+test('Unavailable bounds discard stale rail positions', async () => {
     const app = overlayFixture()
     await app.ready
     const rail = () =>
@@ -175,7 +176,7 @@ test('边界不可用时不保留旧横杆位置', async () => {
     assert.equal(required(rail()).pin.top, 96)
 })
 
-test('会话切换清除旧边界并隐藏旧横杆', async () => {
+test('Switching sessions clears old bounds and hides the previous rail', async () => {
     const app = overlayFixture()
     await app.ready
     const rail = () =>
@@ -202,7 +203,7 @@ test('会话切换清除旧边界并隐藏旧横杆', async () => {
     assert.ok(rail())
 })
 
-test('会话 A → B → A 往返切换后恢复原有提问数量和顺序', async () => {
+test('Returning to a session restores question count and order', async () => {
     const app = overlayFixture()
     await app.ready
     const { Sessions, Timeline } = app.services
@@ -221,7 +222,7 @@ test('会话 A → B → A 往返切换后恢复原有提问数量和顺序', as
     assert.deepEqual(switchTo('a', ['q1', 'q2']), original)
 })
 
-test('缺少布局边界 API 时使用默认布局，不启动进程或脚本', async () => {
+test('Missing layout APIs use default geometry without launching processes or scripts', async () => {
     assert.equal(
         observeLayout({ svc: () => ({ Narrow: () => false }) }, () => {}),
         null,
@@ -244,7 +245,7 @@ test('缺少布局边界 API 时使用默认布局，不启动进程或脚本', 
     assert.equal(spawned, 0)
 })
 
-test('宿主逻辑矩形计算横杆、侧栏宽度与高度', () => {
+test('Logical host bounds determine rail placement and sidebar dimensions', () => {
     assert.equal(railBounds(sample, 1200, 800, 72, 32).left, 272)
     assert.equal(railBounds(sample, 1200, 800, 72, 0).left, 240)
     assert.equal(railBounds(sample, 1200, 800, 72, 64).left, 304)
@@ -260,7 +261,7 @@ test('宿主逻辑矩形计算横杆、侧栏宽度与高度', () => {
     assert.equal(railBounds(invalid, 1200, 800), null)
 })
 
-test('兼容导航由SideWidth推算侧栏宽度并处理拖动分桶', () => {
+test('Legacy navigation infers sidebar width from SideWidth and handles drag buckets', () => {
     assert.equal(inferSidebarWidth(1532, 668, null, true), 240)
     assert.equal(inferSidebarWidth(1532, 540, null, true), 368)
     assert.equal(inferSidebarWidth(1532, 640, 240, false), 240)
@@ -268,7 +269,7 @@ test('兼容导航由SideWidth推算侧栏宽度并处理拖动分桶', () => {
     assert.equal(inferSidebarWidth(1532, 0, 240, true), null)
 })
 
-test('兼容导航区分默认与已拖动会话宽度', () => {
+test('Legacy navigation distinguishes default and resized chat widths', () => {
     const model = chooseSidebarModel(1670.67, 963.33, null)
     assert.equal(model.chatWidth, 400)
     assert.ok(Math.abs(model.width - 283.33) <= 0.5)
@@ -278,7 +279,7 @@ test('兼容导航区分默认与已拖动会话宽度', () => {
     assert.ok(Math.abs(chooseSidebarModel(1670.67, 963.33, 400).width - 283.33) <= 0.5)
 })
 
-test('侧栏自身宽度定位横杆，右侧分屏拖动、停顿和切换会话不触发 ResizeSide', async () => {
+test('Direct sidebar measurements avoid ResizeSide during right-pane drags, pauses and session changes', async () => {
     let raw = 566, id = 'a', resized = 0
     const app = overlayFixture({
         seed: { nav: { distance: 9 } },
@@ -305,7 +306,7 @@ test('侧栏自身宽度定位横杆，右侧分屏拖动、停顿和切换会�
     assert.equal(resized, 0)
 })
 
-test('兼容导航通过ResizeSide探测并恢复会话栏后确定侧栏宽度', async () => {
+test('Legacy navigation probes with ResizeSide and restores the chat pane before settling', async () => {
     const W = 1670.67,
         S = 489.33
     let stored = 600,
@@ -342,7 +343,7 @@ test('兼容导航通过ResizeSide探测并恢复会话栏后确定侧栏宽度'
     assert.ok(Math.abs(stored - 600) < 0.01)
 })
 
-test('旧窗口缓存不能把导航推入正文，切换会话后按当前聊天宽度重新计算', async () => {
+test('Session switches recompute chat width so stale window data cannot push the rail into text', async () => {
     let side = 509.3,
         id = 'a'
     const app = overlayFixture({
@@ -373,7 +374,7 @@ test('旧窗口缓存不能把导航推入正文，切换会话后按当前聊�
     }
 })
 
-test('无Layout.Bounds时问题导航跟随SideWidth变化', async () => {
+test('Without Layout.Bounds the rail tracks changes to SideWidth', async () => {
     let side = 668
     const app = overlayFixture({
         beforeInit: (s) => {
@@ -390,7 +391,7 @@ test('无Layout.Bounds时问题导航跟随SideWidth变化', async () => {
     assert.ok(app.slots['window.right'])
 })
 
-test('无Layout.Bounds时问题导航使用窗口尺寸回退定位', async () => {
+test('Without Layout.Bounds navigation falls back to window dimensions', async () => {
     const app = overlayFixture({
         beforeInit: (s) => {
             delete s.Layout.Bounds
@@ -408,7 +409,7 @@ test('无Layout.Bounds时问题导航使用窗口尺寸回退定位', async () =
     )
 })
 
-test('导航距离可配置，逻辑点间距影响横杆位置与正文避让', () => {
+test('Configurable logical spacing positions the rail clear of message text', () => {
     assert.equal(railBounds(sample, 1200, 800, 72, 32).left, 272)
     assert.equal(railBounds(sample, 1200, 800, 72, 0).left, 240)
     assert.equal(railBounds(sample, 1200, 800, 72, 68).left, 308)
@@ -417,7 +418,7 @@ test('导航距离可配置，逻辑点间距影响横杆位置与正文避让',
     assert.equal(railBounds(tight, 1200, 800, 72, 32), null)
 })
 
-test('会话导航距左侧会话框可在设置中填写px，保存后横向重排并更新预览', async () => {
+test('Saving a pixel offset updates rail position and the settings preview', async () => {
     const notes: string[] = []
     const a = overlayFixture({
         beforeInit(s) {
@@ -491,7 +492,7 @@ test('会话导航距左侧会话框可在设置中填写px，保存后横向重
     assert.equal(previewValue(), '32 px')
 })
 
-test('侧栏分组挂在 section 槽位，有测量时输出有界的原生滚动容器', async () => {
+test('The sidebar section mounts a bounded native scroller when measurements are available', async () => {
     const a = fixture({ seed: { hideNativeSessions: false } })
     await a.ready
     assert.ok(a.slots['sidebar.section'], 'slot anchored at sidebar.section')
@@ -526,7 +527,7 @@ test('侧栏分组挂在 section 槽位，有测量时输出有界的原生滚�
     assert.ok(a.render('sidebar.section').some((n) => n.key === 'sidebar-scroll'))
 })
 
-test('测量只驱动横杆，分组始终渲染在 section 插槽', async () => {
+test('Measurements position the rail while groups remain in the section slot', async () => {
     const a = overlayFixture()
     await a.ready
     assert.ok(a.render('sidebar.section').some((n) => n.text === '最近'))
@@ -543,7 +544,7 @@ test('测量只驱动横杆，分组始终渲染在 section 插槽', async () =>
     assert.ok(a.render('sidebar.section').some((n) => n.text === '最近'))
 })
 
-test('外部侧栏布局变化会使缓存的导航位置重新计算', async () => {
+test('External sidebar layout changes invalidate cached navigation geometry', async () => {
     const a = overlayFixture({ cacheMemo: true })
     await a.ready
     const first = required(
@@ -557,7 +558,7 @@ test('外部侧栏布局变化会使缓存的导航位置重新计算', async ()
     assert.equal(second.pin.left, 306)
 })
 
-test('侧栏 live-only 拖动期间导航按宿主矩形实时跟随，松手回到实测边界', async () => {
+test('Live sidebar drags follow host rectangles and settle on measured bounds at release', async () => {
     const a = overlayFixture({ cacheMemo: true })
     await a.ready
     const rail = () =>
@@ -575,13 +576,159 @@ const turns = Array.from({ length: 16 }, (_, i) => [
     { role: 'user', messageId: 'q' + i, text: '问' + i },
     { role: 'assistant', messageId: 'a' + i, text: '答' + i, completed: true },
 ]).flat()
-test('16 轮回答只归属最近提问', () => {
+test('Each of sixteen replies belongs only to its nearest preceding question', () => {
     const rows = questions(turns)
     assert.equal(rows.length, 16)
     assert.equal(rows[1].answer, '答1')
     assert.deepEqual(rows[2].ids, ['q2', 'a2'])
 })
-test('分页和旧悬停回调校验完整服务器身份', async () => {
+test('Rail and panel share previews, numbering, search scope and settings across paged turns', async () => {
+    const app = overlayFixture({ cacheMemo: true, beforeInit(s) {
+        s.Timeline.Turns = () => turns
+        s.Timeline.ActiveMessage = () => 'a4'
+    } })
+    await app.ready
+    const render = () => app.render('window.overlay', { width: 1200, height: 800 })
+    const get = (key: string) => required(render().find(n => n.key === key))
+    const bar = get('question-q4')
+    bar.onContextMenu()
+    assert.match(bar.help, /^第 5\/16 问.*\n问4\n答4/)
+    assert.equal(get('turn-q4').help, bar.help)
+    assert.ok(get('questions-thumb').h > 0)
+    get('questions-search').onPress()
+    const editor = get('questions-field').editor
+    editor.SetText('15')
+    assert.equal(get('questions-scroll').count, 1)
+    assert.match(get('turn-q14').help, /^第 15\/16 问/)
+    editor.SetText('问1')
+    assert.equal(get('questions-scroll').count, 7)
+    editor.SetText('missing')
+    assert.ok(render().some(n => n.text === '没有匹配的提问'))
+    editor.KeyPressed.Fire('Escape')
+    const settings = () => app.render('groups')
+    required(settings().find(n => n.kind === 'tabs')).onChange({ value: 'nav' })
+    for (const text of ['显示提问总数', '显示提问序号'])
+        required(settings().find(n => n.text === text)).onChange({ checked: false })
+    assert.match(get('question-q4').help, /^第 5 问/)
+    assert.equal(get('turn-q4').help, get('question-q4').help)
+    assert.equal(get('turn-q4').children.length, 1)
+    assert.ok(!settings().some(n => n.key === 'color-nav-number'))
+})
+
+test('The launcher preference allows manual minimization and restores the previous bounds', async () => {
+    const app = overlayFixture({ seed: { nav: { minimized: false } } })
+    await app.ready
+    const render = () => app.render('window.overlay', { width: 1200, height: 800 })
+    const get = (key: string) => required(render().find(n => n.key === key))
+    assert.ok(!render().some(n => n.key === 'questions-mini'))
+    get('question-q1').onContextMenu()
+    get('resize-se').onDrag({ phase: 'down' })
+    get('resize-se').onDrag({ phase: 'up', dx: 45, dy: 60 })
+    const bounds = get('questions-panel')
+    get('questions-minimize').onPress()
+    get('questions-mini').onHover({ entered: true })
+    const panel = get('questions-panel')
+    assert.deepEqual([panel.pin, panel.w, panel.h], [bounds.pin, bounds.w, bounds.h])
+    panel.onHover({ entered: false })
+    panel.onHover({ entered: true })
+    await app.tick()
+    get('questions-close').onPress()
+    assert.ok(!render().some(n => n.key === 'questions-mini'))
+    const settings = () => app.render('groups')
+    required(settings().find(n => n.kind === 'tabs')).onChange({ value: 'nav' })
+    required(settings().find(n => n.text === '默认显示最小化入口')).onChange({ checked: true })
+    assert.ok(get('questions-mini').label.endsWith('1/1'))
+})
+
+test('Panel and rail retain the clicked ID through paging and a bottom-clamped viewport', async () => {
+    let anchor = 'a98'
+    const jumps: string[] = []
+    const app = overlayFixture({ cacheMemo: true, beforeInit(s) {
+        s.Timeline.ActiveMessage = () => anchor
+        s.Timeline.Turns = () => Array.from({ length: 99 }, (_, i) => [
+            { role: 'user', messageId: `q${i + 1}`, text: `Question ${i + 1}` },
+            { role: 'assistant', messageId: `a${i + 1}`, text: 'Reply' },
+        ]).flat()
+        s.Timeline.ScrollToMessage = (_: string, id: string) => { jumps.push(id); return true }
+    } })
+    await app.ready
+    const render = () => app.render('window.overlay', { width: 1440, height: 800 })
+    const get = (key: string) => required(render().find(n => n.key === key))
+    const select = (id: number) => {
+        assert.equal(get(`turn-q${id}`).fill, 'surface-selected')
+        assert.equal(get(`question-q${id}`).children[0].fill, 'text-strong')
+        assert.ok(render().some(n => n.text === `${id}/99`))
+    }
+    const move = (id: string) => {
+        anchor = id
+        app.services.Timeline.ActiveMessageChanged.Fire(id)
+    }
+    get('question-q99').onContextMenu()
+    get('questions-pin').onPress()
+    select(98)
+    get('turn-q99').onPress()
+    await app.tick()
+    move('a98')
+    select(99)
+    get('question-q98').onPress()
+    get('question-q99').onPress()
+    select(99)
+    get('turn-q6').onPress()
+    for (const id of ['a83', 'a45', 'a15', 'a5']) {
+        move(id)
+        select(6)
+        assert.equal(get('questions-scroll').scrollToIndex, undefined)
+    }
+    await app.tick()
+    select(6)
+    move('a9')
+    select(9)
+    assert.deepEqual(jumps, ['q99', 'q98', 'q99', 'q6'])
+})
+
+test('Pinned navigation follows the route and ignores stale actions and cancelled resizes', async () => {
+    let id = 'a', jump = ''
+    const app = overlayFixture({ seed: { nav: { preview: 'off', numberColor: '#abcdef' } }, beforeInit(s) {
+        s.Sessions.Routed = () => ({ id, serverId: 'local' })
+        s.Timeline.ScrollToMessage = (session: string) => { jump = session; return true }
+        s.Timeline.Turns = () => turns
+    } })
+    await app.ready
+    const render = () => app.render('window.overlay', { width: 1200, height: 800 })
+    const get = (key: string) => required(render().find(n => n.key === key))
+    get('question-q1').onContextMenu()
+    const old = get('turn-q1')
+    assert.equal(old.help, undefined)
+    assert.equal(old.children[0].fill, '#abcdef')
+    assert.equal(old.children[0].children[0].color, '#000000')
+    assert.equal(get('turn-q2').children[0].children[0].color, '#abcdef')
+    get('questions-pin').onPress()
+    old.onPress()
+    assert.equal(jump, 'a')
+    const before = get('questions-panel')
+    for (const edge of ['n','s','e','w','ne','nw','se','sw']) {
+        const key = 'resize-' + edge
+        get(key).onDrag({ phase: 'down' })
+        get(key).onDrag({ phase: 'move', dx: 24, dy: 16 })
+        const next = get('questions-panel')
+        assert.equal(next.w - before.w, edge.includes('w') ? -24 : edge.includes('e') ? 24 : 0)
+        assert.equal(next.h - before.h, edge.includes('n') ? -16 : edge.includes('s') ? 16 : 0)
+        get(key).onDrag({ phase: 'up', cancelled: true })
+        assert.deepEqual(get('questions-panel').pin, before.pin)
+    }
+    get('questions-search').onPress()
+    get('questions-field').editor.SetText('2')
+    id = 'b'
+    app.services.Sessions.RoutedChanged.Fire()
+    old.onPress()
+    assert.equal(jump, 'a')
+    assert.equal(get('questions-scroll').count, 16)
+    get('questions-pin').onPress()
+    get('turn-q1').onPress()
+    assert.equal(jump, 'b')
+    assert.ok(!render().some(n => n.key === 'questions-panel'))
+})
+test('Paging and stale hover callbacks verify full server identity', async () => {
     const many = Array.from({ length: 60 }, (_, i) => [
         { role: 'user', messageId: 'q' + i, text: '问' + i },
         { role: 'assistant', messageId: 'a' + i, text: '答' + i, completed: true },
@@ -612,7 +759,7 @@ test('分页和旧悬停回调校验完整服务器身份', async () => {
     oldBar.onHover({ entered: true })
     assert.ok(Math.abs(required(rail().find((n) => n.key === 'question-q12')).w - 23.8) < 0.01)
 })
-test('旧宿主长会话添加附件、输入和清空时保持横杆位置与数量', async () => {
+test('Legacy rails retain position and count when adding attachments, typing or clearing long chats', async () => {
     let empty = true
     const app = overlayFixture({
         beforeInit(s) {
@@ -642,14 +789,14 @@ test('旧宿主长会话添加附件、输入和清空时保持横杆位置与�
     empty = true
     assert.deepEqual(read(), before)
 })
-test('标题与输入框之间没有空间时隐藏横杆', async () => {
+test('The rail hides when the header and composer leave no room', async () => {
     const app = fixture()
     await app.ready
     app.services.Sessions.Routed = () => ({ id: 'a', serverId: 'local' })
     app.services.Timeline.Turns = () => turns
     assert.equal(app.render('window.overlay', { width: 800, height: 200 }).length, 0)
 })
-test('历史超过20页继续加载，游标重复时停止', async () => {
+test('History continues beyond twenty pages and stops on a repeated cursor', async () => {
     const app = fixture()
     await app.ready
     app.services.Sessions.Routed = () => ({ id: 'a', serverId: 'local' })
@@ -668,7 +815,7 @@ test('历史超过20页继续加载，游标重复时停止', async () => {
     assert.equal(rail().filter((x) => x.key?.startsWith('question-u')).length, 21)
     assert.equal(n, 21)
 })
-test('历史提问分页加载全部横杆，不限于当前已加载时间轴', async () => {
+test('Paged history includes questions outside the loaded timeline', async () => {
     const app = fixture({
         beforeInit: (s) => {
             s.Server.RequestAsync = async (method: string, path: string) => {
@@ -723,7 +870,7 @@ test('历史提问分页加载全部横杆，不限于当前已加载时间轴',
     assert.ok(bars[1].help.includes('回答二'))
     assert.ok(!bars[0].help.includes('回答二'))
 })
-test('会话切换后忽略旧回调，当前回答映射到提问，点击使用宿主高亮', async () => {
+test('Session changes invalidate callbacks while current answers map to questions and clicks use native highlighting', async () => {
     const app = fixture()
     await app.ready
     const { Sessions, Timeline } = app.services

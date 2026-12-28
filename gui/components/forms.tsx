@@ -17,6 +17,9 @@ const caption = (title: string, desc?: string | null) => (
   </col>
 )
 
+// Pair a caption with one or more native controls. The caller
+// supplies the content so the same layout handles compact switches
+// and multi-part editors.
 function setting(title: string, desc: string | null, controls: Content | Content[]) {
   const content = Array.isArray(controls) ? (
     <row gap={8} wrap={true} align="center" justify="end" shrink={true} minW={0} minH={28}>
@@ -53,6 +56,8 @@ function block(title: string, desc: string | null, controls: Content) {
   )
 }
 
+// Insert separators between the rows that actually render.
+// Conditional settings should leave no leading or trailing divider behind.
 function separatedRows(items: Content[]) {
   const out = []
   for (const item of items.filter(Boolean)) {
@@ -62,6 +67,9 @@ function separatedRows(items: Content[]) {
   return out
 }
 
+// A caller can give a changing set of rows a distinct identity.
+// This keeps layout transitions inside that card from moving
+// controls in adjacent sections.
 function card(items: Content[], key?: string) {
   return (
     <col
@@ -110,7 +118,9 @@ interface NumericInput {
   step: (delta: number) => void
 }
 
-// 在窗口生命周期内复用编辑器；重绘时只替换回调，避免输入中途丢失光标。
+// Reuse numeric editors for the lifetime of the window. Refresh
+// their save callbacks on redraw so typing keeps its caret while
+// writes use current settings.
 export function numericInputs(ctx: WindowContext, host: Host) {
   const numbers = new Map<string, NumericInput>()
   function spinner(
@@ -123,15 +133,23 @@ export function numericInputs(ctx: WindowContext, host: Host) {
     save: SaveNumber,
   ) {
     const state = numbers.get(id) ?? createInput()
+
+    // Keep the draft string separate from the committed number. The
+    // user needs to be able to erase a digit or start entering a
+    // negative distance.
     function createInput(): NumericInput {
       const editor = ctx.CreateEditor()
       const state = { editor, value, save, draft: String(value), apply, step }
       numbers.set(id, state)
       editor.SetText(String(value))
       function apply(submit = false) {
+        // A reset can remove this editor while a queued input event is
+        // still pending. Only the currently registered instance may commit.
         if (numbers.get(id) !== state) return
         const text = editor.Text(),
           next = Number(text)
+        // Empty text and a lone minus sign are valid intermediate edits.
+        // Submission ends that grace period and restores a usable numeric value.
         if (text === '' || (min < 0 && text === '-')) {
           state.draft = text
           if (!submit) return
@@ -139,6 +157,8 @@ export function numericInputs(ctx: WindowContext, host: Host) {
           editor.SetText(String(state.value))
           return
         }
+        // Validate the whole string before accepting it. Parsing only a
+        // numeric prefix would silently accept malformed pasted values.
         if (!(min < 0 ? /^-?\d+$/ : /^\d+$/).test(text) || next < min || next > max) {
           editor.SetText(state.draft)
           return
@@ -159,6 +179,8 @@ export function numericInputs(ctx: WindowContext, host: Host) {
       return state
     }
     state.save = save
+    // External preference changes must reach an open editor. Avoid
+    // setting its text again on ordinary redraws while the user is typing.
     if (state.value !== value) {
       state.value = value
       state.draft = String(value)
@@ -201,6 +223,8 @@ export function numericInputs(ctx: WindowContext, host: Host) {
     ]
   }
 
+  // Reset only the affected group. Other expanded sections can
+  // contain valid edits in progress.
   function reset(group: string) {
     for (const id of numbers.keys()) if (id.startsWith(group + '-')) numbers.delete(id)
   }

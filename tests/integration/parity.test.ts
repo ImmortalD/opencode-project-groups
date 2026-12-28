@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from '../helpers/loader.ts'
 import { fixture } from '../helpers/fixture.ts'
-test('状态组快捷菜单和设置隐藏无效项，自定义页长只影响本组', async () => {
+test('Status menus and settings hide irrelevant choices and page sizes stay local to each group', async () => {
     const app = fixture()
     await app.ready
     let menu: MenuItem[] = []
@@ -63,7 +63,7 @@ test('状态组快捷菜单和设置隐藏无效项，自定义页长只影响�
     field = required(page().find((n) => n.key === 'unread-maxRows'))
     assert.equal(field.editor.Text(), '5')
 })
-test('更新时间和创建时间按天微调并即时保存，0 表示不限', async () => {
+test('Creation and update day filters save immediately and zero disables the limit', async () => {
     const app = fixture()
     await app.ready
     const page = () => app.render('groups')
@@ -97,7 +97,7 @@ test('更新时间和创建时间按天微调并即时保存，0 表示不限', 
         assert.equal(app.prefs().config.recent[key], 0)
     }
 })
-test('相对时间范围按天微调，最少 1 天', async () => {
+test('Relative time adjustments enforce a one-day minimum', async () => {
     const app = fixture()
     await app.ready
     const page = () => app.render('groups')
@@ -120,7 +120,7 @@ test('相对时间范围按天微调，最少 1 天', async () => {
         assert.equal(app.prefs().config.recent.relativeDays, 17)
     }
 })
-test('状态组标题仅提供相关配置，未读组同时收录待处理和错误并去重', async () => {
+test('Status headers expose relevant settings and Unread deduplicates pending and failed sessions', async () => {
     const a = fixture({
         seed: { flags: { 'local:a': { unread: true } } },
         beforeInit: (s) => {
@@ -149,7 +149,7 @@ test('状态组标题仅提供相关配置，未读组同时收录待处理和�
         required(page().find((n) => n.key === 'section-' + i)).onPress()
     }
 })
-test('空项目默认隐藏，开关同步项目行、总数和预览，恢复默认可撤销', async () => {
+test('Empty projects start hidden, update counts and previews when enabled and support undo after reset', async () => {
     const a = fixture({
         beforeInit: (s) => {
             const request = s.Server.RequestAsync
@@ -194,7 +194,7 @@ test('空项目默认隐藏，开关同步项目行、总数和预览，恢复�
     required(page().find((n) => n.text === '撤销')).onPress()
     check(true)
 })
-test('五组汇总均支持图标、数量、文字和颜色', async () => {
+test('All five summaries support icons, counts, labels and colors', async () => {
     const a = fixture()
     await a.ready
     const page = () => a.render('groups')
@@ -237,7 +237,7 @@ test('五组汇总均支持图标、数量、文字和颜色', async () => {
         required(get(section)).onPress()
     }
 })
-test('项目行拖动已勾选的部件时保持隐藏项关闭，恢复勾选后按当前顺序显示', async () => {
+test('Reordering enabled project parts preserves hidden choices and their positions when restored', async () => {
     const app = fixture()
     await app.ready
     const control = (key: string) => required(app.render('groups').find((node) => node.key === key))
@@ -251,7 +251,7 @@ test('项目行拖动已勾选的部件时保持隐藏项关闭，恢复勾选�
     assert.deepEqual(app.prefs().config.projects.projectSummaryParts.unread, ['number', 'dot', 'text'])
     assert.deepEqual(app.prefs().config.projects.headerSummaryParts.unread, ['dot', 'number', 'text'])
 })
-test('项目行隐藏待处理部件不会更改分组标题', async () => {
+test('Hiding pending parts on project rows leaves group headers unchanged', async () => {
     const app = fixture()
     await app.ready
     const page = () => app.render('groups')
@@ -265,7 +265,7 @@ test('项目行隐藏待处理部件不会更改分组标题', async () => {
     const row = app.render().find((n) => n.key === 'local:project:p')
     assert.ok(!JSON.stringify(row).includes('待处理'))
 })
-test('未读跟随汇总排序、独立隐藏并可恢复，原生列表偏好可切换', async () => {
+test('Unread follows summary order, hides independently and restores alongside native list controls', async () => {
     const app = fixture()
     await app.ready
     const page = () => app.render('groups')
@@ -288,7 +288,7 @@ test('未读跟随汇总排序、独立隐藏并可恢复，原生列表偏好�
     assert.equal(app.prefs().config.projects.headerSummaryShown.unread, true)
     assert.equal(app.prefs().config.projects.headerSummary[1], 'unread')
 })
-test('恢复仅拖动过的分组后回到首屏', async () => {
+test('Resetting a manually reordered group returns to the first page', async () => {
     const app = fixture({
         seed: { orders: { 'local:chats': ['local:b'] } },
         beforeInit(s) {
@@ -313,7 +313,7 @@ test('恢复仅拖动过的分组后回到首屏', async () => {
     required(app.render('groups').find((x) => x.text === '恢复默认')).onPress()
     assert.ok(app.render().some((x) => x.text === '已显示 5 / 7 条'))
 })
-test('分页行先更多再更少，全部后也能逐步收起', async () => {
+test('More precedes Less and Show All still allows incremental collapse', async () => {
     const a = fixture({
         beforeInit(s) {
             const read = s.Server.RequestAsync
@@ -363,7 +363,7 @@ test('分页行先更多再更少，全部后也能逐步收起', async () => {
     assert.ok(has('已显示 5 / 13 条'))
     assert.equal(hasLess(), false)
 })
-test('对话新建草稿立即显示在对话列表，关闭标签后消失', async () => {
+test('Standalone drafts appear immediately in Chats and disappear when their tabs close', async () => {
     let tabs: object[] = []
     const a = fixture({
         beforeInit: (s) => {
@@ -394,7 +394,7 @@ test('对话新建草稿立即显示在对话列表，关闭标签后消失', as
     tabs = []
     assert.ok(!a.render().some((x) => x.key === 'chats-draft-draft-1'))
 })
-test('草稿转成会话时只将对应新会话插入项目和最近的手动顺序首位', async () => {
+test('Only the newly sent draft enters the front of manual project and Recent orders', async () => {
     const a = fixture({
         seed: {
             config: { recent: { maxRows: 1 } },
@@ -415,7 +415,7 @@ test('草稿转成会话时只将对应新会话插入项目和最近的手动�
     assert.ok(a.render().some((x) => x.key === 'recent-local:c'))
     assert.ok(!a.render().some((x) => x.key === 'recent-local:a'))
 })
-test('图标列表显示类型和色值，弹窗 Esc 丢弃草稿，保存才生效', async () => {
+test('Icon settings show type and color, discard edits on Escape and apply only on save', async () => {
     const a = fixture()
     await a.ready
     const page = () => a.render('groups')
@@ -438,7 +438,7 @@ test('图标列表显示类型和色值，弹窗 Esc 丢弃草稿，保存才生
     assert.equal(badge().fill, '#abcdef')
     assert.equal(badge().children[0].color, '#111111')
 })
-test('原生标签页打开清除手动未读，保留置顶', async () => {
+test('Opening a native tab clears manual unread without unpinning', async () => {
     const a = fixture({ seed: { flags: { 'local:a': { unread: true, pin: true, idle: 0 } } } })
     await a.ready
     assert.ok(a.render().some((x) => x.key === 'unread-local:a'))
@@ -447,7 +447,7 @@ test('原生标签页打开清除手动未读，保留置顶', async () => {
     assert.ok(!a.render().some((x) => x.key === 'unread-local:a'))
     assert.equal(a.prefs().flags['local:a'].pin, true)
 })
-test('范围预览使用侧栏的隐藏和手动未读状态', async () => {
+test('Range previews respect sidebar visibility and manual unread flags', async () => {
     const a = fixture({
         seed: { flags: { 'local:a': { hidden: true, idle: 0 }, 'local:b': { unread: true, idle: 0 } } },
     })
@@ -459,7 +459,7 @@ test('范围预览使用侧栏的隐藏和手动未读状态', async () => {
     assert.ok(a.render('groups').some((x) => x.text === 'demo · 0 / 0'))
     assert.ok(page.some((x) => x.text === '未读 · 1 / 1'))
 })
-test('项目汇总与最近独立，支持拖动、隐藏和重置', async () => {
+test('Project summaries reorder, hide and reset independently of Recent', async () => {
     const a = fixture()
     await a.ready
     const page = () => a.render('groups')
@@ -472,7 +472,7 @@ test('项目汇总与最近独立，支持拖动、隐藏和重置', async () =>
     required(page().find((x) => x.text === '撤销')).onPress()
     assert.equal(a.prefs().config.projects.headerSummary[0], 'error')
 })
-test('会话状态在标题前并排显示，项目内使用项目行顺序和颜色，其他组使用标题配置', async () => {
+test('Status icons precede titles and use project row or group header order and colors', async () => {
     const a = fixture({
         seed: {
             flags: { 'local:a': { unread: true } },
@@ -534,7 +534,7 @@ test('会话状态在标题前并排显示，项目内使用项目行顺序和�
     assert.equal(a.prefs().config.projects.projectSummaryShown.pending, true)
     assert.ok(icons('recent-local:a').some((n) => n.help === '待处理'))
 })
-test('运行耗时保留在标题右侧，运行图标只在左侧出现一次', async () => {
+test('Running duration stays on the right with a single running icon on the left', async () => {
     const a = fixture({
         beforeInit(s) {
             const read = s.Server.RequestAsync
@@ -555,19 +555,19 @@ test('运行耗时保留在标题右侧，运行图标只在左侧出现一次',
         ['session-status-running', '计时', '01:05'],
     )
 })
-test('普通会话不留状态占位，旧的已读标记不再显示', async () => {
+test('Ordinary sessions reserve no status space and omit legacy read markers', async () => {
     const a = fixture({ seed: { config: { chats: { showRead: true, mark: '✉' } } } })
     await a.ready
     assert.ok(!a.render().some((n) => n.key?.startsWith('session-status-') || n.text === '✉'))
 })
-test('全词搜索保留正则起始锚点', () => {
+test('Whole-word search preserves regular expression start anchors', () => {
     const { search } = load('./core/query')
     assert.equal(
         search({ sessions: [{ title: 'z a' }] }, { text: '^a| ', word: true, regex: true }).rows.length,
         0,
     )
 })
-test('快捷菜单显示实际优先顺序', async () => {
+test('Quick menus show effective priority order', async () => {
     const a = fixture({ seed: { config: { recent: { priority: ['input', 'unread', 'running'] } } } })
     await a.ready
     let items: MenuItem[] = []
@@ -581,7 +581,7 @@ test('快捷菜单显示实际优先顺序', async () => {
     assert.equal(priority.detail, '正在输入 → 未读 → 运行中')
     assert.ok(priority.children.some((x: any) => x.title === '正在输入优先' && x.checked === true))
 })
-test('折叠项目新建草稿后展开该项目，保留其他折叠项', async () => {
+test('Creating a draft expands only its collapsed project', async () => {
     const a = fixture({ seed: { folded: ['local:project:p', 'recent'] } })
     await a.ready
     required(
@@ -590,7 +590,7 @@ test('折叠项目新建草稿后展开该项目，保留其他折叠项', async
     assert.deepEqual(a.opened, [{ server: 'local', directory: 'D:/demo' }])
     assert.deepEqual(a.prefs().folded, ['recent'])
 })
-test('搜索结果显示项目归属，Esc 清除匹配选项', async () => {
+test('Search results show project ownership and Escape resets match options', async () => {
     const a = fixture()
     await a.ready
     required(a.render().find((x) => x.label === '区分大小写')).onPress()
@@ -602,7 +602,7 @@ test('搜索结果显示项目归属，Esc 清除匹配选项', async () => {
     assert.ok(a.render().some((x) => x.key === 'chats-local:b'))
     assert.ok(a.render().some((x) => x.text === '未关联项目'))
 })
-test('项目汇总标题显示项目数与项目内会话总数，并可在显示项里关闭', async () => {
+test('Project headers count projects and their sessions and allow hiding both totals', async () => {
     const a = fixture({
         beforeInit(s) {
             const read = s.Server.RequestAsync
@@ -633,7 +633,7 @@ test('项目汇总标题显示项目数与项目内会话总数，并可在显�
     assert.ok(page().some((x) => x.text === '项目行 · 待处理'))
     assert.ok(page().some((x) => x.text === '项目行 · 错误'))
 })
-test('拖宽后分组和项目行恢复已配置的运行中、未读文字和完整总数', async () => {
+test('Widening restores configured running and unread labels and full totals', async () => {
     const parts = { unread: ['dot', 'number', 'text'] }
     const a = fixture({
         seed: {
@@ -657,7 +657,7 @@ test('拖宽后分组和项目行恢复已配置的运行中、未读文字和�
     assert.deepEqual(texts('projects'), ['1 运行中', '1 未读', '1 项目', '1 会话'])
     assert.deepEqual(texts('local:project:p'), ['1 运行中', '1 未读', '1 会话'])
 })
-test('未读信封和数字紧邻非零统计，无外框，全零时不占位', async () => {
+test('Unread envelopes sit beside nonzero counts without borders or empty placeholders', async () => {
     const a = fixture({ seed: { flags: { 'local:a': { unread: true, idle: 0 } } } })
     await a.ready
     const nodes = a.render()
@@ -688,7 +688,7 @@ test('未读信封和数字紧邻非零统计，无外框，全零时不占位',
     required(a.render('groups').find((x) => x.key === 'section-3')).onPress()
     assert.ok(!a.render('groups').some((x) => x.text === '标题汇总已关闭' || x.text === '0 错误'))
 })
-test('五组各自只预览排序后的前十条，保留真实总数', async () => {
+test('Each group previews its first ten sorted sessions and retains the actual total', async () => {
     const keys = ['running', 'unread', 'projects', 'recent', 'chats']
     const config = Object.fromEntries(keys.map((k) => [k, { maxRows: 100 }]))
     const data = Array.from({ length: 24 }, (_, i) => ({
@@ -719,7 +719,7 @@ test('五组各自只预览排序后的前十条，保留真实总数', async ()
         toggle()
     }
 })
-test('项目分页预览跨项目共用十条，只有超出时才追加一行省略号', async () => {
+test('Project previews share ten slots and append an ellipsis only on overflow', async () => {
     for (const count of [10, 11]) {
         const projects = ['a', 'b', 'c'].map((id) => ({ id, canonical: 'D:/' + id }))
         const data = Array.from({ length: count }, (_, i) => ({
@@ -743,7 +743,7 @@ test('项目分页预览跨项目共用十条，只有超出时才追加一行�
         assert.equal(page.filter((n) => n.text === '...').length, count === 10 ? 0 : 1)
     }
 })
-test('项目与最近独立分页，全部、回首屏和搜索', async () => {
+test('Projects and Recent page independently through Show All, first page and search', async () => {
     const a = fixture({
         beforeInit(s) {
             const read = s.Server.RequestAsync
@@ -805,7 +805,7 @@ test('项目与最近独立分页，全部、回首屏和搜索', async () => {
     required(a.render().find((x) => x.kind === 'field')).editor.SetText('Title')
     assert.ok(!has('更多') && a.render().some((x) => x.key === 'recent-local:0'))
 })
-test('导航设置说明和预览均在左侧', async () => {
+test('Navigation help and preview appear on the left', async () => {
     const a = fixture()
     await a.ready
     required(a.render('groups').find((x) => x.kind === 'tabs')).onChange({ value: 'nav' })

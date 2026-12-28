@@ -7,17 +7,24 @@ import { registerSettings } from './settings/settings'
 import { registerNavigation } from './navigation/navigation'
 import { observeLayout } from './navigation/geometry'
 
+// Each window owns its host connections, measurements and render
+// signals. Only values explicitly written through Store are shared.
 export default plugin.defineWindow((ctx) => {
     const changed = ctx.CreateSignal<[]>()
     const invalidate = () => changed.Fire()
     bindLanguage(ctx, invalidate)
     const host = connect(ctx, invalidate)
     let queued = false
+
+    // Session events can arrive for servers outside this window. Filter
+    // them before scheduling a refresh of the active server.
     function queue(event?: { serverId?: string }) {
         if (event?.serverId && event.serverId !== host.current()) return
         if (queued) return
         queued = true
-        // 合并半秒内到达的路由和会话事件，避免连续拉取全部分页。
+        // Coalesce route and session events over half a second. One refresh
+        // can fetch several pages, so avoid starting a full fetch for
+        // every notification.
         task.delay(0.5, () => {
             queued = false
             return host.refresh()
@@ -27,6 +34,8 @@ export default plugin.defineWindow((ctx) => {
     sessions.Changed.Connect((s) => {
         if (host.observe(s)) queue()
     })
+    // Route changes affect selection immediately. Refresh project and
+    // session metadata separately so navigation need not wait for the network.
     sessions.RoutedChanged.Connect(() => {
         invalidate()
         queue()
@@ -42,6 +51,9 @@ export default plugin.defineWindow((ctx) => {
     ]) {
         host.svc('Server').OnEvent(prefix).Connect(queue)
     }
+    // Share one layout observer between the sidebar and navigation. On
+    // older hosts the sidebar also supplies its measured width
+    // through windowMetrics.
     const store = preferences(ctx, changed)
     const layout = observeLayout(host, invalidate)
     const windowMetrics = { height: 0 }

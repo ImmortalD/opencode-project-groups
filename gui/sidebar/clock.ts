@@ -2,13 +2,18 @@ import { GROUP } from '../constants/groups'
 import { nextClockDelay } from '../core/time'
 import type { ListRow } from '../types/types'
 
-// 所有可见行共用一个定时器。若已有更早的唤醒时间，保留它，避免重绘不断推迟刷新。
+// All visible rows share one timer. Keep an earlier scheduled
+// wake-up so frequent redraws cannot postpone a pending timestamp
+// update indefinitely.
 export function sidebarClock(ctx: WindowContext) {
   const clock = ctx.CreateSignal()
   let clockPending = false,
     clockTimer: TaskHandle | null = null,
     deadline = 0
   function scheduleClock(delay: number | null, now: number) {
+    // A null delay means neither a visible clock nor a date cutoff
+    // needs an update. Release the pending task so a static sidebar
+    // can stay idle.
     if (delay == null) {
       if (!clockPending) return
       clockTimer?.cancel?.()
@@ -17,6 +22,9 @@ export function sidebarClock(ctx: WindowContext) {
       deadline = 0
       return
     }
+    // Host timestamps use milliseconds while task.delay accepts
+    // seconds. Compare absolute deadlines so requests made on different
+    // frames remain comparable.
     const next = now + delay * 1000
     if (clockPending && deadline <= next) return
     clockTimer?.cancel?.()
@@ -32,7 +40,9 @@ export function sidebarClock(ctx: WindowContext) {
   return { clock, scheduleClock }
 }
 
-// 只计算视口附近的会话；上下各预留一行，容纳虚拟列表估高与实际行高的偏差。
+// Inspect the viewport plus one row on either side. This margin
+// absorbs small differences between estimated and measured
+// virtual row heights.
 export function visibleClockDelay(rows: ListRow[], offset: number, height: number, now: number) {
   let top = 0
   let best: number | null = null
@@ -40,6 +50,9 @@ export function visibleClockDelay(rows: ListRow[], offset: number, height: numbe
     if (top > offset + height + row.height) break
     top += row.height
     if (!row.clock || top + row.height < offset) continue
+    // The same session may be visible in several groups with different
+    // timestamp settings. Only a group displaying its duration needs
+    // the one-second wake-up.
     const { session, config, group } = row.clock
     const delay = nextClockDelay(
       [session],

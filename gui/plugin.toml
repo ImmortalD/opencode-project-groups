@@ -1,16 +1,28 @@
-id = "project-groups"
-name = "会话分组"
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "session-manager"
+name = "Session Manager"
 version = "0.1.0"
-description = "按项目和状态浏览会话、搜索与定位提问"
-contract = "1.26"
-entry = "init.ts"
-capabilities = ["server-write", "process"]
+description = "Organize sessions by project and status, search and manage them in bulk, track activity, and jump to any question in a conversation."
+authors = ["ImmortalD"]
+homepage = "https://github.com/ImmortalD/opencode-project-groups"
 
+contract = "1.22"
+entry = "init.ts"
+capabilities = [
+    # Manage sessions, synchronize read status, and create scratch directories.
+    "server-write",
+    # Open local project directories in Windows File Explorer.
+    "process",
+]
+
+# Sidebar layout, sorting, appearance, and navigation preferences.
 [[stores]]
 name = "preferences"
 
+# Session input indicators, without draft text or attachments.
 [[stores]]
 name = "input"
 
+# Run and pause timing across restarts.
 [[stores]]
 name = "timers"

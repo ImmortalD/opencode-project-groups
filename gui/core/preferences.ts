@@ -5,6 +5,9 @@ import { normalize } from './normalize'
 import { orderGroup } from './keys'
 import { reorder, ordered, toggle } from './ordering'
 
+// Each edit consumes the single undo slot. A reset captures the
+// group and its manual positions together because restoring one
+// without the other changes row order.
 function update(p: Preferences, a: Action) {
     const next: Preferences = { ...p, config: { ...p.config }, undo: null }
     if ('undo' in a) {
@@ -18,10 +21,14 @@ function update(p: Preferences, a: Action) {
     } else if (GROUPS.includes(a.only)) {
         const key = a.only
         if (a.reset) next.undo = { key, value: p.config[key], orders: p.orders }
+        // An explicit time sort takes precedence over earlier drags. Only
+        // remove orders belonging to this group, including its per-project lists.
         if (a.reset || a.patch?.sort) {
             next.orders = Object.fromEntries(Object.entries(p.orders).filter(([id]) => orderGroup(id) !== key))
         }
         const c = a.reset ? defaults(key) : { ...p.config[key], ...a.patch }
+        // Enabling an empty time line restores both fields. Turning off the
+        // last field instead hides the line so it consumes no height.
         if (!c.created && !c.updated) {
             if (a.patch?.line) c.created = c.updated = true
             else c.line = false
@@ -35,7 +42,8 @@ function preferences(ctx: WindowContext, changed: ScriptSignal) {
     let value = normalize(store.Get())
     store.Changed.Connect((raw) => {
         if (raw == null) return
-        // Store 会回送本窗口刚写入的配置。撤销仅保存在内存中，跨窗口修改后不能恢复旧快照。
+        // Store echoes local writes. Preserve the in-memory undo snapshot
+        // across that echo only while the configuration and order still match.
         const previous = value
         value = normalize(raw)
         if (
@@ -46,6 +54,9 @@ function preferences(ctx: WindowContext, changed: ScriptSignal) {
             value.undo = previous.undo
         changed.Fire()
     })
+
+    // Publish the new object locally before writing it. Undo belongs to
+    // this window and must never become part of another window's history.
     function dispatch(a: Action) {
         value = update(value, a)
         store.Set({ ...value, undo: null })

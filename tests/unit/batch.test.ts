@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { load } from '../helpers/loader.ts'
 const { execute } = load('./core/batch')
 const scope = { server: 'local', keys: ['a', 'b'] }
-test('第一条写入后切换服务器会停止后续请求', async () => {
+test('Switching servers after the first write stops subsequent requests', async () => {
     const writes: string[] = []
     const result = await execute(scope, scope.keys, 'archive', {
         current: () => (writes.length ? 'remote' : 'local'),
@@ -16,7 +16,7 @@ test('第一条写入后切换服务器会停止后续请求', async () => {
     assert.deepEqual(writes, ['a'])
     assert.deepEqual(result.failed, ['b'])
 })
-test('取消和确认时切换服务器都不写入', async () => {
+test('Cancellation and server changes during confirmation prevent all writes', async () => {
     let server = 'local'
     const writes: string[] = []
     const host = { current: () => server, confirm: async () => false, apply: (k: string) => writes.push(k) }
@@ -28,7 +28,7 @@ test('取消和确认时切换服务器都不写入', async () => {
     await execute(scope, ['a'], 'archive', host)
     assert.equal(writes.length, 0)
 })
-test('限制范围、去重、只留下失败项', async () => {
+test('Batch execution scopes and deduplicates targets and leaves only failures selected', async () => {
     const writes: string[] = []
     const result = await execute(scope, ['a', 'a', 'b', 'c'], 'archive', {
         current: () => 'local',
@@ -42,7 +42,7 @@ test('限制范围、去重、只留下失败项', async () => {
     assert.deepEqual(result.failed, ['b'])
     assert.deepEqual(result.succeeded, ['a'])
 })
-test('确认后剔除已离开当前范围的目标', async () => {
+test('Confirmation excludes targets that left the current scope', async () => {
     const writes: string[] = []
     let active = ['a', 'b']
     const result = await execute(scope, ['a', 'b'], 'delete', {

@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>会话提问导航 · 交互设计</title>
+<style>
+*{box-sizing:border-box}
+:root{--blue:#345bd7;--line:#e6e7eb;--muted:#696e79;--space:clamp(506px,38vw,550px)}
+body{margin:0;color:#23252b;font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit;border:0;background:none;min-width:0}
+button{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:7px;padding:0 7px;height:32px}
+button:hover{background:#eff0f3}
+button:disabled{opacity:.35;cursor:default;background:none}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+svg{width:17px;height:17px;flex:none;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+header,.bar,form,.tools,.meta{display:flex;align-items:center}
+header{height:56px;border-bottom:1px solid var(--line);padding:0 22px;gap:14px;font-size:13px}
+.logo{width:19px;height:22px;border:4px solid #22252a;box-shadow:inset 0 -6px #a9adb6}
+.project,.meta,footer{color:var(--muted)}
+.spacer{flex:1}
+#toggle{border:1px solid var(--line);padding:0 12px}
+[aria-pressed=true],#toggle[aria-expanded=true]{color:var(--blue);background:#eef3ff;border-color:#d9e2ff}
+main{height:calc(100dvh - 56px);overflow:auto;padding:0 5vw 0 var(--space);scrollbar-width:thin}
+article,footer{max-width:760px;margin:auto}
+article{padding:36px 0 12px;font-size:15px;line-height:1.85}
+article:last-child{min-height:100%}
+.ask{background:#f4f5f7;border-radius:15px 15px 4px 15px;padding:13px 18px;margin:0 0 25px auto;width:fit-content;max-width:90%}
+.meta{font-size:12px;gap:10px;margin-bottom:5px}
+.meta b{color:var(--blue)}
+.author{display:flex;align-items:center;gap:9px;font-weight:600}
+.author i{width:10px;height:10px;background:#3868e8;border-radius:3px}
+p{margin:10px 0}
+table{border-spacing:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;width:100%;text-align:left;font-size:14px;margin:18px 0}
+th,td{padding:9px 14px}
+th{background:#f8f9fb;font-weight:600}
+td{border-top:1px solid var(--line)}
+td:first-child{white-space:nowrap;font-weight:500}
+footer{position:fixed;bottom:0;left:var(--space);right:5vw;background:linear-gradient(transparent,#fff 23%);padding:32px 0 18px;font-size:12px}
+form{padding:12px 14px;background:white;border:1px solid #dadde4;box-shadow:0 3px 14px #18233709;border-radius:15px;margin-bottom:7px}
+form input{flex:1;padding:7px;font-size:14px}
+form button,form button:hover{background:#272930;color:white;width:32px}
+nav{position:fixed;top:52%;left:6px;transform:translateY(-50%);display:flex;flex-direction:column;max-height:78dvh}
+nav button{height:min(15px,2.8dvh);width:50px;justify-content:start;padding:0;min-height:0}
+nav button:before{content:"";height:3px;background:#b5b7bc;border-radius:4px;width:19px}
+nav button:hover{background:none}
+nav button[aria-current=true]:before,nav button:hover:before{width:44px;background:#25272e}
+nav button:has(+button:hover):before,nav button:hover+button:before{width:32px}
+#tip{position:fixed;z-index:4;background:white;border:1px solid var(--line);box-shadow:0 4px 14px #0001;border-radius:8px;padding:7px 12px;white-space:pre-line;pointer-events:none;max-width:min(550px,78vw);overflow-wrap:anywhere}
+aside{position:fixed;display:flex;flex-direction:column;background:#fdfdfe;border:1px solid #dcdfe6;border-radius:14px;box-shadow:0 12px 36px #16203914,0 2px 6px #16203908;container-type:inline-size}
+.bar{height:40px;flex:none;border-bottom:1px solid var(--line);padding:0 9px;user-select:none;cursor:grab;touch-action:none}
+.bar:active{cursor:grabbing}
+.bar button{width:31px;padding:0}
+#mini{position:fixed;height:26px;padding:0 9px;gap:5px;border-radius:14px;border:1px solid #dcdfe6;background:#fdfdfe;box-shadow:0 2px 6px #16203914;color:#676c77;font-size:11px;font-weight:500}
+#mini svg{width:14px;height:14px;color:#23252b}
+#grip{cursor:inherit;color:#7b808a;width:22px}
+#count{font-variant-numeric:tabular-nums;color:#676c77;margin-left:4px;font-size:13px}
+.sep{background:var(--line);height:17px;width:1px;margin:0 5px}
+#list{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#bec3ce transparent;padding:2px 6px 6px;scrollbar-gutter:stable;min-height:0}
+#list button{width:100%;height:39px;padding:0 9px;gap:10px;color:#555b65;text-align:left;font-size:15px}
+#list span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#list b{font:600 13px/20px "Segoe UI",sans-serif;text-align:center;color:var(--number);border:1px solid color-mix(in srgb,var(--number) 35%,white);background:color-mix(in srgb,var(--number) 8%,white);border-radius:5px;min-width:28px}
+#list [aria-current=true]{background:#e9efff;color:#1f3884;font-weight:500}
+#list [aria-current=true] b{background:var(--number);color:var(--ink);border-color:var(--number)}
+#list.no-numbers b{display:none}
+#list.light-numbers button:not([aria-current]) b{background:#252936;border-color:#252936}
+dialog{border:1px solid var(--line);border-radius:14px;width:min(400px,94vw);padding:20px;color:inherit;box-shadow:0 14px 48px #18233726}
+dialog::backdrop{background:#18233726}
+dialog div,dialog label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+dialog label{border-top:1px solid var(--line);padding:16px 0;cursor:pointer}
+dialog h2{font-size:16px;margin:0}
+dialog div:first-child{margin-bottom:12px}
+dialog input{cursor:pointer;accent-color:var(--blue)}
+dialog input[type=checkbox]{width:18px;height:18px}
+dialog input[type=color]{width:40px;height:30px;padding:0}
+dialog output{margin-left:auto;font:13px monospace}
+#done{background:var(--blue);color:white;padding:0 18px}
+.tools{padding:6px 10px;gap:5px;border-bottom:1px solid var(--line);font-size:13px}
+.tools input[type=search]{flex:1;padding:5px 8px;border:1px solid #dae0ea;border-radius:6px}
+#list p{text-align:center;color:var(--muted)}
+.edge{position:absolute;touch-action:none}
+.edge[data-dir*=n]{top:-4px;height:9px}
+.edge[data-dir*=s]{bottom:-4px;height:9px}
+.edge[data-dir*=e]{right:-4px;width:9px}
+.edge[data-dir*=w]{left:-4px;width:9px}
+.edge:is([data-dir=e],[data-dir=w]){top:7px;bottom:7px}
+.edge:is([data-dir=n],[data-dir=s]){left:7px;right:7px}
+.corner{width:14px!important;height:14px!important}
+.corner[data-dir=se]:after{content:"";position:absolute;inset:-3px 8px 8px -3px;background:repeating-linear-gradient(135deg,transparent 0 2px,#a5abba 2px 3px);clip-path:polygon(100% 0,100% 100%,0 100%)}
+@container(max-width:358px){.bar button{width:26px}.bar{padding:0 4px}.sep{margin:0 2px}#count{font-size:12px}}
+@media(max-width:950px){:root{--space:70px}header{padding:0 12px;gap:8px}.project{display:none}}
+@media(max-width:500px){:root{--space:46px}article{font-size:14px}nav button{width:34px}td,th{padding:6px;font-size:12px}header strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}header button{flex:none}}
+</style>
+<header>
+  <i class="logo"></i><span class="project">opencode-project-groups　 /</span><strong>会话侧栏与导航优化</strong>
+  <div class="spacer"></div><button id="preferences">会话导航设置</button>
+  <button id="toggle" aria-controls="panel" aria-expanded="true" data-icon="list">提问列表</button>
+</header>
+<dialog aria-labelledby="heading">
+  <div><h2 id="heading">会话导航设置</h2><button id="dismiss" data-icon="close" title="关闭设置"></button></div>
+  <label>默认显示最小化入口<input type="checkbox" id="minimized" checked></label>
+  <label>显示提问总数<input type="checkbox" id="total" checked></label>
+  <label>显示提问序号<input type="checkbox" id="numbers" checked></label>
+  <label>序号颜色<output for="color"></output><input type="color" id="color" value="#345bd7"></label>
+  <div><button id="defaults">恢复默认</button><button id="done">完成</button></div>
+</dialog>
+<main></main>
+<footer>
+  <form><input aria-label="模拟提问" placeholder="输入一条新提问，试试导航效果…" required maxlength="500"><button data-icon="up" title="添加示例提问"></button></form>
+  交互演示 · 左键横线跳转，右键打开提问列表
+</footer>
+<nav aria-label="提问导航"></nav>
+<div id="tip" hidden></div>
+<button hidden id="mini" data-icon="menu" aria-label="展开提问列表"><span></span></button>
+<aside id="panel" aria-label="当前会话的提问列表">
+  <div class="bar">
+    <button id="grip" data-icon="grip" title="拖动 · 方向键移动，Shift + 方向键调整大小"></button>
+    <span id="count"></span><div class="spacer"></div>
+    <button data-move="first" data-icon="first" title="第一问"></button>
+    <button data-move="prev" data-icon="up" title="上一问"></button>
+    <button data-move="next" data-icon="down" title="下一问"></button>
+    <button data-move="last" data-icon="last" title="最后一问"></button>
+    <div class="sep"></div>
+    <button id="find" data-icon="search" title="搜索提问"></button>
+    <button id="minimize" data-icon="minimize" title="最小化提问列表"></button>
+    <button id="pin" data-icon="pin" title="固定列表" aria-pressed="false"></button>
+    <button id="close" data-icon="close" title="关闭列表"></button>
+  </div>
+  <div class="tools" id="search" hidden><input type="search" aria-label="搜索提问" placeholder="搜索提问内容或序号"><span></span></div>
+  <div id="list"></div>
+</aside>
+<script>
+const $ = selector => document.querySelector(selector)
+const panel = $('#panel'), list = $('#list'), rail = $('nav'), main = $('main'), tip = $('#tip')
+const icons = {
+  menu:'M3 5h18M3 12h18M3 19h18', minimize:'M4 12h16',
+  list:'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5',
+  grip:'M8 5h.1M16 5h.1M8 12h.1M16 12h.1M8 19h.1M16 19h.1',
+  up:'M12 20V4m-7 7 7-7 7 7', down:'M12 4v16m-7-7 7 7 7-7',
+  first:'M5 3h14M12 21V7m-6 6 6-6 6 6', last:'M5 21h14M12 3v14m-6-6 6 6 6-6',
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
+  pin:'M15 3l6 6-3 1-5 5v4L5 11h4l5-5zM9 15l-6 6',
+  close:'M6 6l12 12M18 6 6 18'
+}
+for(const b of document.querySelectorAll('[data-icon]')){
+  b.insertAdjacentHTML('afterbegin',`<svg aria-hidden="true" viewBox="0 0 24 24"><path stroke-width="${b.id==='grip'?3:1.7}" d="${icons[b.dataset.icon]}"/></svg>`)
+}
+
+// Every sample represents a user turn within the same conversation.
+const turns = [
+  ['开始实现吧。每完成一轮就 git commit，先不要 push。','每轮验证完成后都会单独提交，保留本地修改。'],
+  ['优化完了吗？优化完的话安装最新版本。','已完成类型检查，安装前会先备份现有版本。'],
+  ['项目图标用鲜艳的纯色背景，首字用白色。','不同项目使用不同底色，项目名称变化时首字同步更新。'],
+  ['运行中的图标试一下水波扩散效果。','中心圆点保持静止，外圈逐渐扩散并淡出。'],
+  ['这个好像比较复杂，能给动画加个开关吗？','关闭动画后会显示静态圆点，保留选定的颜色。'],
+  ['未读的信封角标可以再明显一点吗？','未读角标使用绿色信封，和运行状态分开显示。'],
+  ['汇总的图标、数字和文字都要能单独设置。','每一项都可以单独开关，也可以拖动调整显示顺序。'],
+  ['侧栏变窄后，优先保留会话数量。','空间不足时先隐藏说明文字，保留图标和计数。'],
+  ['手动排序时别改变已隐藏会话的位置。','拖动只交换当前可见会话，其他位置保持原样。'],
+  ['原生的会话。新建会话后，会话列表里也要显示。','新建的空白标签会出现在对应项目中，点击即可切回。'],
+  ['切换回来后能保留没发送的文字和附件吗？','切换时保留原来的草稿标签，文字和附件由输入框保存。'],
+  ['草稿也要能拖动、置顶，参与正在输入的统计。','草稿可以和普通会话一起排序，发送后保留原来的位置。'],
+  ['搜索结果的批量管理功能怎么没了？','有匹配结果的项目和分组都会显示批量选择入口。'],
+  ['我的意思是搜索框一直存在，批量操作时也能继续搜索。','搜索框现在固定在侧栏顶部。进入批量模式后，可以直接修改关键词，列表和已选数量会同步更新。'],
+  ['顶部的退出按钮去掉，放到右键菜单的删除下面。','已把退出移到右键菜单底部，用分隔线和删除操作隔开。按 Esc 也可以退出。'],
+  ['清空搜索之后，之前取消的勾选会恢复吗？','清空搜索会显示完整列表，只保留仍然勾选的会话。'],
+  ['设计稿里的搜索框也要和插件保持一致。','搜索框保留大小写、全词、正则和清除按钮。'],
+  ['@PixPin_2026-12-28_20-49-36.jpg 导航横线的位置不对。','导航横线跟随聊天区的左边缘移动，默认留出 6 像素间距。'],
+  ['拖动侧栏分隔线以后，导航也要跟着走。','拖动过程中会根据最新的侧栏宽度重新定位。'],
+  ['输入文字或者加附件时，横线不要往上跑。','输入框高度变化时会保持阅读位置。'],
+  ['等待我授权的时候，运行时间应该暂停。','主会话进入等待状态时暂停，回答后继续计时。'],
+  ['只有子代理等我回答时，主会话继续计时。','子代理的等待提示会显示在父会话上，计时仍由主会话状态决定。'],
+  ['重启以后能接着上次的时间算吗？','重新打开后会恢复同一轮的开始时间和已记录的暂停区间。'],
+  ['注释太少了，加一些注释，注释写英文。','重点补充了状态切换、历史兼容和缓存更新的说明。'],
+  ['测试名称也都换成英文，中文测试数据保留。','测试标题已统一为英文，界面文案和输入样例保持原样。'],
+  ['在导航横线上点右键，显示详细的提问列表。','每一行显示序号和提问内容，点击后跳到对应位置。'],
+  ['列表能拖动、固定，还能从边缘调节大小。','拖动顶部空白处移动窗口，点击图钉保持显示。四边和四角都可以调整大小。']
+]
+let current = 13, pinned = false, peeking = false, leaveTimer
+const mini = $('#mini'), minimized = $('#minimized')
+const params = new URLSearchParams(location.search)
+const total = $('#total')
+const preview = params.get('preview') || 'q'
+function questionLabel(i){
+  return `第 ${i+1}${total.checked?'/'+turns.length:''} 问`
+}
+// Use the same preview for both entry points, even when the panel covers the rail's right side.
+function bindPreview(node, i, time, question){
+  node.onpointerenter = () => {
+    if(preview==='off') return
+    const rect = node.getBoundingClientRect()
+    const answer = preview==='qa' && turns[i][1] ? '\n'+turns[i][1] : ''
+    tip.textContent = `${questionLabel(i)}　2026年12月29日 ${time}\n${question}${answer}`
+    tip.hidden = false
+    const x = rect.right+10
+    const width = tip.offsetWidth, height = tip.offsetHeight
+    const side = x+width<=innerWidth-6 ? x : rect.left-width-10
+    const y = side>=6 ? rect.top+(rect.height-height)/2 :
+      rect.bottom+height+10<=innerHeight ? rect.bottom+5 : rect.top-height-5
+    tip.style.left = clamp(side,6,innerWidth-width-6)+'px'
+    tip.style.top = clamp(y,4,innerHeight-height-4)+'px'
+  }
+  node.onpointerleave = hidePreview
+  node.onpointermove = e => {
+    if(tip.hidden && !e.buttons) node.onpointerenter()
+  }
+}
+function hidePreview(){tip.hidden = true}
+list.onscroll = hidePreview
+document.addEventListener('pointerdown',hidePreview)
+function appendTurn([question,answer],i){
+  const time = new Date(2026,11,29,0,2+i*4).toTimeString().slice(0,5)
+  const item = document.createElement('article')
+  item.innerHTML = `<div class="ask"><div class="meta"><b>${questionLabel(i)}</b>${time}</div><div></div></div>`
+  item.querySelector('.ask div:last-child').textContent = question
+  if(answer){
+    item.insertAdjacentHTML('beforeend',`<div class="author"><i></i>小coder</div><p>${answer}</p>`)
+  }
+  if(i===13) item.insertAdjacentHTML('beforeend',`<table>
+    <tr><th>操作</th><th>列表变化</th></tr>
+    <tr><td>进入批量模式</td><td>保留搜索框，下方显示已选数量</td></tr>
+    <tr><td>修改关键词</td><td>取消勾选不再匹配的会话</td></tr>
+    <tr><td>清空搜索</td><td>显示全部会话，保留当前勾选</td></tr>
+    <tr><td>退出批量模式</td><td>保留最后一次搜索条件</td></tr></table>
+    <p>例如，勾选 5 个会话后再搜索“草稿”，如果其中只有 2 个匹配，批量操作就只会影响这 2 个会话。</p>`)
+  main.append(item)
+  const mark = document.createElement('button')
+  mark.setAttribute('aria-label',`第 ${i+1} 问：${question}`)
+  mark.onclick = () => jump(i)
+  mark.oncontextmenu = e => {
+    e.preventDefault()
+    tip.hidden = true
+    if(!pinned) place(62,e.clientY-panelHeight/2)
+    show(true)
+    reveal(i)
+    list.children[i].focus({preventScroll:true})
+  }
+  bindPreview(mark,i,time,question)
+  rail.append(mark)
+  const row = document.createElement('button')
+  row.innerHTML = `<b>${i+1}</b><span></span>`
+  row.lastChild.textContent = question
+  bindPreview(row,i,time,question)
+  row.onclick = () => {
+    jump(i)
+    if(!pinned) show(false)
+  }
+  list.append(row)
+}
+turns.forEach(appendTurn)
+const empty = document.createElement('p')
+empty.textContent = '没有匹配的提问'
+list.after(empty)
+empty.hidden = true
+function reveal(i){
+  const row = list.children[i]
+  if(!row.hidden) list.scrollTop = row.offsetTop-list.offsetTop-(list.clientHeight-row.offsetHeight)/2
+}
+function select(i){
+  current = i
+  for(const region of [list,rail]){
+    region.querySelector('[aria-current]')?.removeAttribute('aria-current')
+    region.children[i].setAttribute('aria-current','true')
+  }
+  $('#count').textContent = `${i+1} / ${turns.length}`
+  $('#mini span').textContent = `${i+1}/${turns.length}`
+  for(const b of document.querySelectorAll('[data-move]')) b.disabled = target(b.dataset.move)===i
+  reveal(i)
+}
+function jump(i){
+  main.scrollTop = main.children[i].offsetTop-main.offsetTop
+  select(i)
+}
+main.onscroll = () => {
+  const y = main.scrollTop+main.offsetTop+40
+  const i = Array.from(main.children).findLastIndex(item => item.offsetTop<=y)
+  if(i>=0 && i!==current) select(i)
+}
+function target(move){
+  return {first:0,prev:Math.max(0,current-1),next:Math.min(turns.length-1,current+1),last:turns.length-1}[move]
+}
+for(const b of document.querySelectorAll('[data-move]')) b.onclick = () => jump(target(b.dataset.move))
+$('form').onsubmit = e => {
+  e.preventDefault()
+  const field = $('form input')
+  if(!field.value.trim()) return
+  turns.push([field.value.trim()])
+  appendTurn(turns.at(-1),turns.length-1)
+  updateNumbers()
+  field.value = ''
+  filter()
+  jump(turns.length-1)
+}
+const query = $('#search input')
+function filter(){
+  const term = query.value.trim().toLowerCase()
+  let matches = 0
+  turns.forEach(([text],i) => {
+    const row = list.children[i]
+    row.hidden = /^#?\d+$/.test(term) ? i+1!==Number(term.replace('#','')) : !text.toLowerCase().includes(term)
+    if(!row.hidden) matches++
+  })
+  $('#search span').textContent = `${matches} 项`
+  empty.hidden = !!matches
+  list.scrollTop = 0
+  if(!term) reveal(current)
+}
+query.oninput = filter
+query.onkeydown = e => {
+  if(e.key==='Enter') list.querySelector('button:not([hidden])')?.click()
+}
+$('#find').onclick = () => {
+  const box = $('#search')
+  box.hidden = !box.hidden
+  $('#find').setAttribute('aria-pressed',!box.hidden)
+  if(box.hidden){query.value='';filter()}
+  else query.focus()
+}
+const settings = $('dialog'), numbers = $('#numbers'), color = $('#color')
+const preferenceKey = 'question-navigator.numbers'
+function updateNumbers(){
+  main.querySelectorAll('.meta b').forEach((badge,i) => badge.textContent = questionLabel(i))
+  list.classList.toggle('no-numbers',!numbers.checked)
+  list.style.setProperty('--number',color.value)
+  const [r,g,b] = color.value.slice(1).match(/../g).map(hex => parseInt(hex,16))
+  // Give pale numbers a dark backing without changing the selected color.
+  const [red,green,blue] = [r,g,b].map(v => v/255).map(v => v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+  const light = red*.2126+green*.7152+blue*.0722>.179
+  list.classList.toggle('light-numbers',light)
+  list.style.setProperty('--ink',light?'black':'white')
+  $('output').value = color.value.slice(1).toUpperCase()
+}
+try{
+  const saved = JSON.parse(localStorage.getItem(preferenceKey))
+  minimized.checked = saved?.minimized!==false
+  total.checked = saved?.total!==false
+  numbers.checked = saved?.visible!==false
+  if(/^#[0-9a-f]{6}$/i.test(saved?.color)) color.value = saved.color
+}catch{/* Local file previews may have storage disabled. */}
+// The sidebar design passes its current choices when opening this example.
+if(params.has('minimized')) minimized.checked = params.get('minimized')==='1'
+if(params.has('total')) total.checked = params.get('total')==='1'
+if(params.has('numbers')) numbers.checked = params.get('numbers')==='1'
+if(/^[0-9a-f]{6}$/i.test(params.get('color'))) color.value = '#'+params.get('color')
+updateNumbers()
+$('#preferences').onclick = () => settings.showModal()
+total.onchange = numbers.onchange = color.oninput = updateNumbers
+$('#defaults').onclick = () => {
+  minimized.checked = true
+  minimized.onchange()
+  numbers.checked = true
+  total.checked = true
+  color.value = color.defaultValue
+  updateNumbers()
+}
+$('#done').onclick = $('#dismiss').onclick = () => settings.close()
+settings.onclose = () => {
+  try{localStorage.setItem(preferenceKey,JSON.stringify({minimized:minimized.checked,total:total.checked,visible:numbers.checked,color:color.value}))}
+  catch{/* The live preview still works without persistence. */}
+}
+function pin(value){
+  if(value) peeking = false
+  pinned = value
+  $('#pin').setAttribute('aria-pressed',value)
+  $('#pin').title = value ? '取消固定' : '固定列表'
+}
+$('#pin').onclick = () => pin(!pinned)
+function show(open,compact=peeking || minimized.checked){
+  clearTimeout(leaveTimer)
+  peeking = false
+  mini.hidden = open || !compact
+  hidePreview()
+  panel.hidden = !open
+  $('#toggle').setAttribute('aria-expanded',open)
+  if(!$('#search').hidden) $('#find').click()
+  if(open) reveal(current)
+  else pin(false)
+}
+$('#toggle').onclick = () => show(panel.hidden)
+$('#close').onclick = () => show(false,false)
+$('#minimize').onclick = () => show(false,true)
+minimized.onchange = () => { if(panel.hidden) mini.hidden = !minimized.checked }
+mini.onpointerenter = () => { show(true); peeking = true }
+mini.onclick = () => show(true)
+panel.onpointerenter = () => clearTimeout(leaveTimer)
+panel.onpointerleave = () => {
+  leaveTimer = setTimeout(() => {
+    if(peeking && $('#search').hidden && !panel.matches(':hover')) show(false,true)
+  },180)
+}
+document.addEventListener('pointerdown',e => {
+  if(!panel.hidden && !pinned && e.button===0 && !panel.contains(e.target) && !e.target.closest('#toggle,#mini,#preferences,dialog')) show(false)
+})
+document.onkeydown = e => {
+  if(e.key==='Escape' && !panel.hidden && !settings.open){
+    e.preventDefault()
+    if(!$('#search').hidden) $('#find').click()
+    else if(!pinned){show(false);$('#toggle').focus()}
+  }
+}
+
+// Bound both edges to the viewport, keeping the opposite edge stationary during resize.
+const clamp = (x,min,max) => Math.max(min,Math.min(x,max))
+const margin = 7, minW = 306, minH = 206
+let panelWidth, panelHeight
+function place(x,y,w=panelWidth,h=panelHeight){
+  panelWidth = Math.min(Math.max(minW,w),innerWidth-2*margin)
+  panelHeight = Math.min(Math.max(minH,h),innerHeight-2*margin)
+  Object.assign(panel.style,{
+    left:clamp(x,margin,innerWidth-panelWidth-margin)+'px',
+    top:clamp(y,margin,innerHeight-panelHeight-margin)+'px',
+    width:panelWidth+'px',height:panelHeight+'px'
+  })
+  mini.style.left = panel.style.left
+  mini.style.top = panel.style.top
+}
+function reset(){
+  const height = Math.min(492,innerHeight*.73)
+  place(62,76,Math.min(400,innerWidth-70),height)
+  reveal(current)
+}
+window.onresize = () => {
+  place(parseFloat(panel.style.left),parseFloat(panel.style.top))
+  jump(current)
+}
+function draggable(node,dir=''){
+  node.onpointerdown = e => {
+    if(e.button!==0 || e.target.closest('button:not(#grip)')) return
+    const {left,top,right,bottom,width,height} = panel.getBoundingClientRect()
+    node.setPointerCapture(e.pointerId)
+    node.onpointermove = event => {
+      const dx = event.clientX-e.clientX, dy = event.clientY-e.clientY
+      if(!dir) return place(left+dx,top+dy,width,height)
+      const x = dir.includes('w') ? clamp(left+dx,margin,right-minW) : left
+      const y = dir.includes('n') ? clamp(top+dy,margin,bottom-minH) : top
+      const r = dir.includes('e') ? clamp(right+dx,left+minW,innerWidth-margin) : right
+      const b = dir.includes('s') ? clamp(bottom+dy,top+minH,innerHeight-margin) : bottom
+      place(x,y,r-x,b-y)
+    }
+    node.onlostpointercapture = () => node.onpointermove = null
+  }
+}
+draggable($('.bar'))
+for(const dir of ['n','s','e','w','ne','nw','se','sw']){
+  const edge = document.createElement('div')
+  edge.className = dir.length===1 ? 'edge' : 'edge corner'
+  edge.dataset.dir = dir
+  edge.style.cursor = dir+'-resize'
+  draggable(edge,dir)
+  panel.append(edge)
+}
+$('#grip').onkeydown = e => {
+  const delta = {ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[e.key]
+  if(!delta) return
+  e.preventDefault()
+  const [dx,dy] = delta, {offsetLeft:x,offsetTop:y} = panel
+  if(e.shiftKey) place(x,y,panelWidth+dx,panelHeight+dy)
+  else place(x+dx,y+dy)
+}
+reset()
+jump(current)
+show(false)
+</script>
+</html>

@@ -16,8 +16,9 @@ export interface Element {
 }
 export type Event = { t: number; type: string; [key: string]: unknown }
 
-// 每个回放独立使用临时配置，避免真实插件、信任弹窗及偏好影响场景。
-// 可指定本机安装目录验证部署结果；显式传入的 TSX 测试插件仍使用自己的目录。
+// Isolate each replay from installed plugins, trust dialogs and
+// user preferences. Allow an installed build as the default while
+// preserving explicit paths for TSX fixtures.
 export function replay(plugin = process.env.PROJECT_GROUPS_GUI || path.resolve(import.meta.dirname, '../../gui')) {
     const exe =
         process.env.OPENCODE_DESKTOP ||
@@ -51,7 +52,7 @@ export function replay(plugin = process.env.PROJECT_GROUPS_GUI || path.resolve(i
         if (result.error) throw result.error
         const log = result.stdout + result.stderr
         assert.equal(result.status, 0, log)
-        assert.doesNotMatch(log, /plugin project-groups:.*Error/i)
+        assert.doesNotMatch(log, /plugin session-manager:.*Error/i)
         return JSON.parse(fs.readFileSync(tree, 'utf8')).elements
     }
 }

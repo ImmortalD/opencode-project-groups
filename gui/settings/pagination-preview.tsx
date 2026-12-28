@@ -9,7 +9,8 @@ import type { Group } from '../types/types'
 import type { GroupView } from './group-settings'
 import { GROUP, isStatusGroup } from '../constants/groups'
 
-// 每组独立预览 10 条；项目分组的所有项目共享这 10 个名额。
+// Each group gets ten preview slots. All projects share that budget
+// so a large project tree cannot overwhelm the settings page.
 const previewLimit = 10
 export function paginationPreview(only: Group, view: GroupView, now: number) {
   const { g, p, snap, pages, redraw } = view
@@ -19,6 +20,8 @@ export function paginationPreview(only: Group, view: GroupView, now: number) {
   const lists = project
     ? g.projects.filter((x) => c.showEmptyProjects || x.children.length)
     : [{ key: only, name: labels[only], children: g[only] }]
+  // Changing servers or editing this group invalidates its preview
+  // limits. Redraws caused by another section leave them intact.
   const signature = JSON.stringify([snap.server, c])
   if (pages.get(only)?.signature !== signature) pages.set(only, { signature, limits: new Map() })
   const limits = pages.get(only)!.limits,
@@ -29,6 +32,8 @@ export function paginationPreview(only: Group, view: GroupView, now: number) {
       rows.push(weak('...'))
       break
     }
+    // Use the sidebar's eligibility and ordering rules before clipping
+    // the example. The denominator remains the real filtered count.
     const all = eligible(list.children, c, now, status, false, p.orders[orderKey(snap.server, list.key)])
     const requested = limits.get(list.key) || c.maxRows
     const shown = all.slice(0, Math.min(requested, remaining))
@@ -55,10 +60,14 @@ export function paginationPreview(only: Group, view: GroupView, now: number) {
           )}
         </row>,
       )
+    // Preview actions update only this list's local limit. They must
+    // never change how far the user has expanded the live sidebar.
     const changePage = (n: number) => {
       limits.set(list.key, n)
       redraw()
     }
+    // At the preview cap, More would have no visible effect. Keep the
+    // way back to the first page and mark the omitted tail once.
     const clipped = !remaining && shown.length < all.length
     if (clipped) {
       if (requested > c.maxRows)

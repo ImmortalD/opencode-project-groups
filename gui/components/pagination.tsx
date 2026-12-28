@@ -1,6 +1,11 @@
 import { tr } from '../i18n/index'
 
+// Virtual lists account for the footer before mounting it. Keep the
+// row and each clickable target at this same height.
 export const pageHeight = 24
+
+// The callback receives a visible row limit, not a page number.
+// Infinity represents Show All even if more sessions arrive later.
 export function loadRow(
   shown: number,
   total: number,
@@ -30,6 +35,8 @@ export function loadRow(
       </text>
     </row>
   )
+  // Compute Less from the actual number shown. This keeps incremental
+  // collapse available after Show All and never shrinks below the first page.
   const less =
     shown > size ? [action(tr('page.less'), Math.max(size, shown - size), tr('page.lessHint', { size }))] : []
   return (

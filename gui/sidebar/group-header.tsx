@@ -4,6 +4,9 @@ import { inlineSummary, type SummaryItem } from '../components/display'
 import { HEADER_HEIGHT, textWidth } from '../constants/metrics'
 import type { Preferences, ProjectRow } from '../types/types'
 
+// Group and project headers share the same layout contract. The
+// parent supplies already scoped actions and drag state for the
+// current interaction mode.
 interface HeaderProps {
   key: string
   name: string
@@ -20,14 +23,19 @@ interface HeaderProps {
   preview: UiNode | null
 }
 
-// 折叠、排序和新建会话由侧栏管理。标题只负责分配可用宽度和渲染控件。
+// The sidebar owns folding, ordering and session creation. The
+// header distributes width among the supplied controls and summary items.
 export function groupHeader(props: HeaderProps) {
   const { key, name, project, closed, width, actions, items } = props
   const gap = 5
   const buttonWidth = 22
   const paddingRight = 2
+  // Reserve action space even for hover-only buttons. Otherwise the
+  // summary would change width as the pointer crosses the row.
   const buttons = actions.length * (buttonWidth + gap) + paddingRight
-  // 项目行预留徽标和最短名称；普通分组按实际标题宽度预留。无测量值时交给宿主裁剪。
+  // Allow a badge and a minimum readable project name, or the
+  // estimated full width of a regular group label. Desktop handles
+  // clipping until a measurement arrives.
   const available = width - buttons - (project ? 100 : 34 + textWidth(name, 14))
   return (
     <row

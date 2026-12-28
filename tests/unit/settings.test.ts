@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from '../helpers/loader.ts'
 const { normalize, update, reorder, ordered, preferences } = load('./core/preferences')
-test('旧配置缺少新字段时保留隐藏目录与手动排序', () => {
+test('Older settings preserve hidden directories and manual order when new fields are absent', () => {
     const seed = {
         hiddenDirectories: ['D:\\work'],
         orders: { 'local:recent': ['local:b', 'local:a'] },
@@ -13,7 +13,7 @@ test('旧配置缺少新字段时保留隐藏目录与手动排序', () => {
     assert.deepEqual(p.orders, seed.orders)
     assert.equal(p.config.projects.showEmptyProjects, false)
 })
-test('旧未读徽标迁入标题和项目行，保留顺序、颜色及隐藏状态', () => {
+test('Legacy unread badges retain order, colors and visibility in headers and project rows', () => {
     const p = normalize({
         config: {
             projects: {
@@ -33,7 +33,7 @@ test('旧未读徽标迁入标题和项目行，保留顺序、颜色及隐藏�
     assert.deepEqual(p.config.recent.headerSummaryParts.unread, ['dot', 'number', 'text'])
     assert.deepEqual(normalize(p).config, p.config)
 })
-test('「正在输入」默认勾选，旧配置升级自动补勾，手动取消后保留', () => {
+test('Typing indicators are enabled by default and on upgrade, but stay off when explicitly disabled', () => {
     const fresh = normalize({}).config
     for (const key of ['unread', 'projects', 'recent', 'chats']) {
         assert.ok(fresh[key].sessionStatuses.includes('input'), key)
@@ -91,7 +91,7 @@ test('「正在输入」默认勾选，旧配置升级自动补勾，手动取�
     assert.equal(off.headerSummaryShown.input, false)
     assert.equal(off.headerSummary.includes('input'), true)
 })
-test('宿主 Store 发送空变更时保留本地设置', () => {
+test('Empty Store notifications preserve local preferences', () => {
     let saved: object = {},
         listener!: (value: unknown) => void
     const store = {
@@ -113,7 +113,7 @@ test('宿主 Store 发送空变更时保留本地设置', () => {
     assert.deepEqual(p.get().folded, ['local:project:p'])
 })
 const { palette, valid, patterns } = load('./components/icons')
-test('旧配置补全、无重复，项目始终显示', () => {
+test('Legacy settings gain missing groups without duplicates and keep Projects visible', () => {
     const p = normalize({ order: ['projects', 'projects', 'lost'], hidden: ['projects'] })
     assert.deepEqual(p.order, ['projects', 'running', 'unread', 'recent', 'chats'])
     assert.deepEqual(p.hidden, [])
@@ -121,7 +121,7 @@ test('旧配置补全、无重复，项目始终显示', () => {
     assert.equal(p.config.recent.maxRows, 5)
     assert.equal(p.config.chats.sort, 4)
 })
-test('分组独立修改、重置和撤销，兼容旧排序和空部件', () => {
+test('Group edits, reset and undo remain independent with legacy orders and empty parts', () => {
     let p = normalize({
         targets: ['recent', 'chats'],
         config: { recent: { maxRows: 0, sort: 0 }, chats: { maxRows: 17, headerSummaryParts: { pending: [] } } },
@@ -137,14 +137,14 @@ test('分组独立修改、重置和撤销，兼容旧排序和空部件', () =>
     assert.equal(p.config.chats.maxRows, 17)
     assert.equal(p.config.recent.sort, 1)
 })
-test('拖动和失效记录不会丢失新项目', () => {
+test('Dragging and stale order entries preserve new projects', () => {
     assert.deepEqual(reorder(['a', 'b'], 'a', 'b', 'after'), ['b', 'a'])
     assert.deepEqual(
         ordered([{ key: 'a' }, { key: 'b' }], ['gone', 'b']).map((x: { key: string }) => x.key),
         ['b', 'a'],
     )
 })
-test('异常顺序记录和设置字段回退为安全数据', () => {
+test('Malformed orders and settings fall back safely', () => {
     const p = normalize({
         orders: { local: { old: 1 }, 'local:r': ['local:b', 'bad', 2, 'local:b'], bad: 'x' },
         icons: null,
@@ -162,7 +162,7 @@ test('异常顺序记录和设置字段回退为安全数据', () => {
     assert.deepEqual(p.icons, {})
     assert.deepEqual(p.flags, {})
 })
-test('会话导航距左侧会话框默认6px，只接受-500到999的整数', () => {
+test('Rail distance defaults to 6 px and accepts only integers from -500 to 999', () => {
     assert.equal(normalize({}).nav.distance, 6)
     assert.equal(normalize({ nav: { distance: 64 } }).nav.distance, 64)
     assert.equal(normalize({ nav: { distance: 0 } }).nav.distance, 0)
@@ -171,7 +171,7 @@ test('会话导航距左侧会话框默认6px，只接受-500到999的整数', (
     for (const distance of [-501, 1000, 12.5, '64', null, undefined, NaN])
         assert.equal(normalize({ nav: { distance } }).nav.distance, 6)
 })
-test('优先排序接受正在输入，过滤无效项，状态组不保留', () => {
+test('Priority accepts typing, drops invalid entries and stays empty for status groups', () => {
     const p = normalize({
         config: {
             recent: { priority: ['input', 'bad', 'running', 'input', 'unread'] },
@@ -188,7 +188,7 @@ test('优先排序接受正在输入，过滤无效项，状态组不保留', ()
     assert.deepEqual(normalize({}).config.projects.headerSummaryParts.unread, ['dot', 'number', 'text'])
     assert.deepEqual(normalize({}).config.projects.projectSummaryParts.unread, ['dot', 'number', 'text'])
 })
-test('旧默认优先排序和未读文字升级时勾选一次，之后保留用户取消', () => {
+test('Legacy priority and unread labels migrate once and respect later opt-outs', () => {
     const migrated = normalize({
         config: {
             projects: {
@@ -222,7 +222,7 @@ test('旧默认优先排序和未读文字升级时勾选一次，之后保留�
     const partial = normalize({ config: { recent: { priority: ['unread'] } } })
     assert.deepEqual(partial.config.recent.priority, ['unread'])
 })
-test('版本 3 只迁移各组原有默认色，保留自定义配色及项目徽标', () => {
+test('Version 3 migrates group defaults while preserving custom colors and project badges', () => {
     const old = { running: '#06B6D4', unread: '#347fea', pending: '#f97316', error: '#ef4444', input: '#8b5cf6' }
     const icons = { a: { color: '#347fea', shape: 2 } }
     const p = normalize({
@@ -243,7 +243,7 @@ test('版本 3 只迁移各组原有默认色，保留自定义配色及项目�
     p.config.recent.headerSummaryDotColors.input = '#8b5cf6'
     assert.deepEqual(normalize(p).config, p.config)
 })
-test('升级版本 3 和 4 只替换默认运行色', () => {
+test('Version 3 and 4 upgrades replace only default running colors', () => {
     const p = normalize({
         defaultsVersion: 3,
         config: {
@@ -259,7 +259,7 @@ test('升级版本 3 和 4 只替换默认运行色', () => {
     p.config.recent.headerSummaryDotColors.running = '#10b981'
     assert.deepEqual(normalize(p).config, p.config)
 })
-test('版本 5 的默认运行色升级为绿色，保留自定义色和升级后的手动选择', () => {
+test('Version 5 upgrades the default running color to green and preserves custom and later choices', () => {
     const old = { running: '#009F90' }
     const p = normalize({ defaultsVersion: 5, config: {
         projects: { headerSummaryDotColors: old, projectSummaryDotColors: old },
@@ -271,7 +271,7 @@ test('版本 5 的默认运行色升级为绿色，保留自定义色和升级�
     p.config.projects.headerSummaryDotColors.running = '#009f90'
     assert.deepEqual(normalize(p).config, p.config)
 })
-test('项目和会话仅为旧默认顺序补图标，保留自定义顺序、隐藏和未读设置', () => {
+test('Count icons migrate only for default part order and preserve custom order, visibility and unread options', () => {
     const p = normalize({ defaultsVersion: 6, config: { projects: {
         headerSummaryParts: { projects: ['number', 'text'], sessions: ['text', 'number'], unread: ['number'] },
         projectSummaryParts: { sessions: [] },
@@ -284,7 +284,7 @@ test('项目和会话仅为旧默认顺序补图标，保留自定义顺序、�
     c.headerSummaryParts.projects = ['number', 'text']
     assert.deepEqual(normalize(p).config, p.config)
 })
-test('版本 8 同步未读、项目和会话图标默认色，仅替换各组旧默认值', () => {
+test('Version 8 updates only group defaults for unread, project and session icons', () => {
     const p = normalize({ defaultsVersion: 7, config: {
         projects: {
             headerSummaryDotColors: { unread: '#1664FF', projects: '#737984', sessions: '#123456' },
@@ -303,7 +303,7 @@ test('版本 8 同步未读、项目和会话图标默认色，仅替换各组�
     c.headerSummaryDotColors.projects = '#737984'
     assert.deepEqual(normalize(p).config, p.config)
 })
-test('图标色值与取消编辑', () => {
+test('Icon editing validates colors and supports cancellation', () => {
     assert.equal(palette.length, 100)
     assert.equal(new Set(palette).size, 100)
     assert.deepEqual(palette.slice(0, 7), ['#29b765', '#f47c30', '#3059df', '#edb536', '#08a4be', '#7344e0', '#e6469c'])
@@ -315,7 +315,7 @@ test('图标色值与取消编辑', () => {
     assert.equal(p.icons['local:p'], undefined)
     assert.equal(next.icons['local:p'].color, '#ffffff')
 })
-test('汇总只保留有效条目、部件、颜色和数量', () => {
+test('Summaries retain only valid items, parts, colors and counts', () => {
     const c = normalize({
         config: {
             chats: {

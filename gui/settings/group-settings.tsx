@@ -11,7 +11,9 @@ import { summaryNames, rowInfo } from '../components/display'
 import { block, setting, segments, separatedRows } from '../components/forms'
 import type { numericInputs } from '../components/forms'
 import type { picker } from '../components/color'
-// 标题预览固定使用示例统计，不依赖当前服务器是否有会话。
+
+// Fixed counts make the header examples useful even on a new server
+// with no sessions.
 const samplesByGroup = {
   running: { running: 3, pending: 2, error: 0, projects: 2, sessions: 3, unread: 0, input: 1 },
   unread: { running: 0, pending: 2, error: 2, projects: 3, sessions: 6, unread: 6, input: 2 },
@@ -21,6 +23,9 @@ const samplesByGroup = {
 }
 const sample = (key: Group) => samplesByGroup[key]
 
+// Pass shared editor and preview state into each expanded section.
+// This keeps transient settings interactions separate from live
+// sidebar pagination.
 export interface GroupView {
   p: Preferences
   g: Groups
@@ -34,6 +39,9 @@ export interface GroupView {
   redraw: () => void
   showIcons: () => void
 }
+
+// A section edits exactly one group. Status groups and the project
+// tree have different choices but use the same saved configuration shape.
 export function groupSettings(only: Group, view: GroupView) {
   const { p, host, dispatch, spinner, colors, pages, started, showIcons } = view
   const names = summaryNames()
@@ -50,6 +58,9 @@ export function groupSettings(only: Group, view: GroupView) {
     check(name, c[k], (v) => patch({ [k]: v }))
   const parts: UiNode[] = []
   const { preview, fields } = summarySettings(only, p, colors, patch)
+
+  // Zero means unrestricted for these age filters. Creation and
+  // update limits are independent and can both apply to one session.
   function range(k: 'createdDays' | 'updatedDays', title: string) {
     parts.push(
       setting(
@@ -71,6 +82,8 @@ export function groupSettings(only: Group, view: GroupView) {
       select(tr('sort.title'), sorts(), c.sort, (v) => patch({ sort: option(SORT, +v, c.sort) }), { w: 160 }),
     ),
   )
+  // Running and Unread derive membership from live state. Omit
+  // controls for filters and priorities that their lists ignore.
   if (!status) {
     parts.push(
       setting(
@@ -113,6 +126,9 @@ export function groupSettings(only: Group, view: GroupView) {
     )
   if (project) switchRow('showEmptyProjects', tr('project.showEmpty'))
   parts.push(paginationPreview(only, view, now))
+
+  // Build switches from the current group's values so the preview and
+  // persisted options change together on the next redraw.
   function switchRow(k: 'showEmptyProjects' | 'duration' | 'unreadDuration' | 'line', title: string) {
     parts.push(
       setting(title, null, <switch label={title} checked={!!c[k]} onChange={(e) => patch({ [k]: e.checked })} />),
@@ -121,6 +137,8 @@ export function groupSettings(only: Group, view: GroupView) {
   if (only !== GROUP.UNREAD) switchRow('duration', tr('time.showRunning'))
   if (only !== GROUP.RUNNING) switchRow('unreadDuration', tr('time.showLast'))
   const field = project ? 'projectSummary' : 'headerSummary'
+  // Counter-only entries such as total sessions cannot be enabled as
+  // per-session icons. Keep the remaining choices in summary order.
   const statuses = (c[field] ?? []).filter(isStatus)
   parts.push(
     setting(
@@ -135,6 +153,8 @@ export function groupSettings(only: Group, view: GroupView) {
   )
   switchRow('line', tr('time.show'))
   const timeRows: UiNode[] = []
+  // The second line owns its field and formatting controls. Hiding it
+  // preserves the user's format choices for later use.
   if (c.line) {
     const order: ('created' | 'updated')[] = c.reverse ? ['updated', 'created'] : ['created', 'updated']
     timeRows.push(
@@ -180,7 +200,9 @@ export function groupSettings(only: Group, view: GroupView) {
         ),
       )
   }
-  // 预览使用固定时间差：6 天前创建、3 秒前更新，每行耗时相差 9 秒。
+  // Use stable example ages: created six days ago and updated three
+  // seconds ago. Stagger durations by nine seconds so neighboring
+  // samples are distinguishable.
   const samples = [
     { title: tr('sample.check'), busy: true, pending: true },
     { title: tr('sample.organize'), unread: true, error: true },
@@ -224,12 +246,16 @@ export function groupSettings(only: Group, view: GroupView) {
       </col>,
     ),
   )
-  // 仅在时间设置行数变化时替换这一区域，避免预览复用旧控件的位置，保留开关焦点。
+  // Replace this region only when the number of time controls
+  // changes. This prevents the preview from inheriting old control
+  // positions and preserves focus on ordinary edits.
   parts.push(
     <col key={'time-rows-' + timeRows.length} w="full" gap={0} layout={false} enter="none" exit="none">
       {separatedRows(timeRows)}
     </col>,
   )
+  // Include an empty example only when empty projects are enabled.
+  // Its zero counters show how the header looks without session activity.
   if (project) {
     const previews = [
       'opencode-plugins',

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fixture } from '../helpers/fixture.ts'
 
-test('跨服务器事件不拉取分页，本服重复响应保留原侧栏，项目改名触发更新', async () => {
+test('Foreign events skip fetches, duplicate responses preserve the sidebar and project renames refresh it', async () => {
     let fire!: (e: { serverId: string }) => void
     let requests = 0
     let name = 'demo'
@@ -38,7 +38,7 @@ test('跨服务器事件不拉取分页，本服重复响应保留原侧栏，�
     assert.notEqual(list(), first)
 })
 
-test('连续十次秒级刷新复用分组、统计和排序，日期到期仍移除会话', async () => {
+test('Ten clock ticks reuse groups, counts and ordering while still expiring dated rows', async () => {
     const day = 86400000
     let now = day - 10000
     const a = fixture({

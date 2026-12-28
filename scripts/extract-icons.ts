@@ -1,10 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import vm from 'node:vm'
-// 仅开发时运行，从已确认的原型提取图案和色板；插件加载时不读 HTML。
+// Development only: copy approved artwork and colors into the
+// bundled module. Desktop never needs to load the HTML prototype.
 
 const source = fs.readFileSync(path.join(import.meta.dirname, '../docs/session-sidebar.html'), 'utf8')
 const part = (a: string, b: string) => source.slice(source.indexOf(a), source.indexOf(b, source.indexOf(a)))
+// Saved icon shapes refer to array positions. Append new patterns
+// without reassigning existing indices when updating the bundled artwork.
 const data = vm.runInNewContext(
     [
         part('const paths=', 'const icon='),

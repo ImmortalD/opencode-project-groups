@@ -1,7 +1,8 @@
 import { click, replay } from '../tests/helpers/desktop.ts'
 import initial from '../tests/fixtures/settings-click.json' with { type: 'json' }
 
-// 展开设置区时抽样动画帧，检查重复节点、重复文字和文字矩形重叠。
+// Sample transitions while expanding settings. Check intermediate
+// frames for duplicate nodes, repeated text and overlapping text bounds.
 const run = replay()
 const target = click(run('settings', initial), (n) => n.key === 'section-4')
 for (const at of [0.51, 0.54, 0.56, 0.58, 0.6, 0.62, 0.66, 0.7, 0.72, 0.8, 0.85, 1.3]) {

@@ -3,8 +3,9 @@ import { isObject, type Raw } from './values'
 
 export const DEFAULTS_VERSION = 8
 
-// 历史值是已发布版本的快照，不能引用当前主题色。版本区间两端均包含在内。
-// 同一 HEX 出现在其他版本或其他分组时，按用户自选色保留。
+// These are snapshots of released palettes with inclusive version
+// ranges. A matching HEX value outside its original group or
+// release is a user choice.
 interface PaletteHistory {
     first: number
     last: number
@@ -21,7 +22,8 @@ const history: Record<SummaryKey, PaletteHistory[]> = {
         { first: 5, last: 5, colors: ['#009f90'] },
     ],
     unread: [
-        // 旧版未读组使用状态色，其他组使用独立的未读角标色。
+        // Unread formerly used its status color for the group and a
+        // separate badge color elsewhere.
         { first: 1, last: 2, colors: ['#347fea'], unreadGroup: ['#f59e0b'] },
         { first: 3, last: 7, colors: ['#3b82f6'], projects: ['#1664ff'] },
     ],
@@ -32,6 +34,9 @@ const history: Record<SummaryKey, PaletteHistory[]> = {
     sessions: countHistory,
 }
 
+// Match the group override before the general palette. Otherwise a
+// custom project color equal to a different group's default would
+// be overwritten.
 export function isLegacyColor(version: number, group: Group, key: SummaryKey, color: string) {
     const entry = history[key].find(({ first, last }) => first <= version && version <= last)
     if (!entry) return false
@@ -42,10 +47,13 @@ export function isLegacyColor(version: number, group: Group, key: SummaryKey, co
 
 export function migrateDefaults(group: Group, raw: Raw, version: number): Raw {
     if (version >= 2) return raw
-    // 仅在 v1 升级时补选。之后的空数组表示用户主动关闭。
+    // Fill empty choices only for version one. Later versions use an
+    // empty array to record an explicit opt-out.
     const next = { ...raw }
     if (!isStatusGroup(group) && Array.isArray(raw.priority) && !raw.priority.length)
         next.priority = PRIORITIES.slice()
+    // Both header and project rows used the old two-part badge. Append
+    // the missing label without disturbing the order of the existing parts.
     for (const field of ['headerSummaryParts', 'projectSummaryParts']) {
         const map = raw[field]
         if (!isObject(map)) continue

@@ -1,14 +1,20 @@
 import { GROUP, GROUPS } from '../constants/groups'
 
+// Session IDs are unique within a server. Drafts use tab identity
+// until Desktop assigns a session ID on the first send.
 const PROJECT_SEPARATOR = ':project:'
 export const sessionKey = (server: string | null, id: string) => server + ':' + id
+export const draftId = (tab: string) => 'draft-' + tab
 export const projectKey = (server: string | null, id?: string | null) => server + PROJECT_SEPARATOR + id
-// 项目行的 key 本身带服务器前缀。会话列表排序再加一层服务器命名空间，
-// 因而项目内排序形如 local:local:project:id。改动此格式会丢失已有手动排序。
+
+// Project keys already include the server. The extra namespace in
+// local:local:project:id is part of the stored order format and
+// must survive upgrades.
 export const orderKey = (server: string | null, list: string) => server + ':' + list
 export const isProjectKey = (key: string) => key.includes(PROJECT_SEPARATOR)
 export function orderGroup(id: string) {
-    // 顶层项目排列仅以服务器为键，重置分组时要保留它。
+    // Top-level project order uses the bare server key. Resetting
+    // session order must leave that entry alone.
     if (isProjectKey(id)) return GROUP.PROJECTS
     return GROUPS.find((group) => id.endsWith(':' + group))
 }

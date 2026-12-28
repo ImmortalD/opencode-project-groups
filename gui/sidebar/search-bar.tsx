@@ -1,6 +1,9 @@
 import { tr } from '../i18n/index'
 import { TOOLBAR_HEIGHT } from '../constants/metrics'
 type Options = { cc: boolean; word: boolean; regex: boolean }
+
+// The magnifier is a visual cue only. Keep it out of keyboard
+// navigation so focus goes directly to the editor and matching options.
 function searchIcon() {
   return (
     <frame key="sidebar-search-icon" w={20} h={20} center={true}>
@@ -16,6 +19,10 @@ function searchIcon() {
     </frame>
   )
 }
+
+// Reserve compact fixed widths for the option buttons. Each
+// abbreviation has a full localized label for keyboard and
+// accessibility users.
 function compact(text: string, help: string, onPress: () => void, active = false) {
   return (
     <frame
@@ -39,6 +46,8 @@ function compact(text: string, help: string, onPress: () => void, active = false
   )
 }
 
+// Keep the same editor and field key in browsing and batch modes.
+// Selection changes can replace the list without interrupting typing.
 export function searchBar(
   editor: Editor,
   q: Options,
@@ -85,6 +94,8 @@ export function searchBar(
           t,
           help,
           () => {
+            // Return focus after changing an option so the next keystroke
+            // continues the query even when the toggle was activated with the mouse.
             q[k] = !q[k]
             editor.Focus()
             refresh()

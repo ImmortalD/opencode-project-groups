@@ -4,7 +4,7 @@ import { load } from '../helpers/loader.ts'
 const { normalize } = load('./core/preferences')
 const { groups, decorate } = load('./core/groups')
 
-test('目录过滤先于五组统计，覆盖项目、独立会话和空项目，保留同名前缀', () => {
+test('Directory rules filter all five groups before counting and preserve similarly prefixed paths', () => {
     const snap = {
         server: 'local',
         projects: [

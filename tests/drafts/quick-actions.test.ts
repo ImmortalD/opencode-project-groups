@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fixture } from '../helpers/fixture.ts'
-test('慢启动时等到第一次有效测量再撤下测量区', async () => {
+test('Slow startup keeps the measuring area until the first valid reading', async () => {
     const a = fixture({
         beforeInit: (s) => {
             s.Commands = { Run: () => true }
@@ -19,7 +19,7 @@ test('慢启动时等到第一次有效测量再撤下测量区', async () => {
     assert.equal(a.render('sidebar.footer').length, 0)
 })
 for (const last of [0, 34])
-    test('侧栏按可见范围适配入口：' + last, async () => {
+    test('Sidebar shortcuts adapt to the available space: ' + last, async () => {
         const ran: string[] = []
         const a = fixture({
             cacheMemo: true,

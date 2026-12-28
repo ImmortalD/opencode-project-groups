@@ -17,8 +17,88 @@ function batchAction(
     }
     return required(app.render().find((n) => n.key === key)).onContextMenu({ x: 10, y: 12 })
 }
+test('Group and project batches target only search matches and restore filters and folds on exit', async () => {
+    const app = fixture({
+        cacheMemo: true,
+        seed: { config: { projects: { maxRows: 1 } } },
+        beforeInit(s) {
+            s.Tabs.List = () => ['Demo', 'demo', 'Different'].map((title) => ({
+                id: title, title, kind: 'draft', directory: 'D:/demo', server: 'local',
+            }))
+        },
+    })
+    await app.ready
+    const get = (key: string) => required(app.render().find((n) => n.key === key))
+    const start = (name: string) => required(app.render().find((n) => n.label === name + ' · 批量选择')).onPress()
+    get('search-Cc').onPress()
+    get('search-.*').onPress()
+    get('sidebar-search').editor.SetText('^Demo$')
+    get('recent').onPress()
+    start('demo')
+    assert.ok(get('local:project:p-local:a'))
+    assert.ok(get('local:project:p-draft-Demo'))
+    assert.ok(!app.render().some((n) => n.key === 'local:project:p-draft-demo'))
+    await batchAction(app, 'all')
+    assert.ok(app.render().some((n) => n.text === 'demo · 已选 2 个会话'))
+    await batchAction(app, 'unread')
+    assert.deepEqual(Object.keys(app.prefs().flags).sort(), ['local:a', 'local:draft-Demo'])
+    await batchAction(app, 'exit')
+    assert.equal(get('sidebar-search').editor.Text(), '^Demo$')
+    assert.ok(!app.render().some((n) => n.key === 'recent-local:a'))
+    start('项目')
+    await batchAction(app, 'all')
+    assert.ok(app.render().some((n) => n.text === '项目 · 已选 2 个会话'))
+    await batchAction(app, 'exit')
+    get('sidebar-search').editor.SetText('[')
+    assert.ok(!app.render().some((n) => n.label?.endsWith(' · 批量选择')))
+})
+
+test('Live batch search drops excluded selections even after clearing the query', async () => {
+    const app = fixture({ cacheMemo: true, beforeInit(s) {
+        s.Tabs.List = () => [{ id: 't', kind: 'draft', title: 'demo', server: 'local', directory: 'D:/demo' }]
+    } })
+    await app.ready
+    const get = (key: string) => required(app.render().find((n) => n.key === key))
+    required(app.render().find((n) => n.label === '最近 · 批量选择')).onPress()
+    await batchAction(app, 'all')
+    get('sidebar-search').editor.SetText('Demo')
+    assert.ok(get('recent-draft-t'))
+    get('search-Cc').onPress()
+    assert.ok(!app.render().some((n) => n.key === 'recent-draft-t'))
+    get('sidebar-search').onSubmit()
+    assert.deepEqual(app.opened, [])
+    get('search-×').onPress()
+    assert.ok(get('recent-draft-t'))
+    assert.ok(app.render().some((n) => n.text === '最近 · 已选 1 个会话'))
+    await batchAction(app, 'unread')
+    assert.deepEqual(Object.keys(app.prefs().flags), ['local:a'])
+    get('sidebar-search').editor.SetText('changed')
+    await batchAction(app, 'exit')
+    assert.equal(get('sidebar-search').editor.Text(), 'changed')
+})
+
+test('Batch deletion rechecks titles after confirmation and skips renamed sessions', async () => {
+    let title = 'Demo'
+    const app = fixture({
+        beforeInit(s) {
+            s.Sessions.List = () => [{ id: 'a', serverId: 'local', projectId: 'p', title }]
+            s.Dialog.ConfirmAsync = async () => {
+                title = 'Other'
+                return true
+            }
+        },
+    })
+    await app.ready
+    required(app.render().find((n) => n.key === 'sidebar-search')).editor.SetText('Demo')
+    required(app.render().find((n) => n.label === '最近 · 批量选择')).onPress()
+    await batchAction(app, 'all')
+    assert.ok(app.render().some((n) => n.text === '最近 · 已选 1 个会话'))
+    await batchAction(app, 'delete')
+    assert.deepEqual(app.writes, [])
+})
+
 for (const action of ['delete', 'archive'])
-    test(`批量 ${action} 等待首条请求时往返切换服务器会中止剩余写入`, async () => {
+    test(`Batch ${action} stops after a server round trip during the first request`, async () => {
         let current = 'local'
         const app = fixture({
             beforeInit: (s) => {
@@ -49,19 +129,21 @@ for (const action of ['delete', 'archive'])
             ['/api/session/a'],
         )
     })
-test('批量菜单不改变选择，空选禁用操作，退出独立且支持 Esc', async () => {
+test('Exit follows a separator after Delete and works with no selection or via Escape', async () => {
     const app = fixture()
     await app.ready
     required(app.render().find((n) => n.label === '项目 · 批量选择')).onPress()
     const row = 'local:project:p-local:a'
-    assert.ok(!app.render().some((n) => ['全选', '完成', '标为已读', '归档', '删除'].includes(n.text)))
+    assert.ok(!app.render().some((n) => ['全选', '完成', '标为已读', '归档', '删除', '退出'].includes(n.text)))
     await batchAction(app, null, row, (items) => {
         const actions = items.filter((i) => i.id)
         assert.deepEqual(
             actions.map((i) => i.title),
-            ['全选', '标为已读', '标为未读', '归档', '删除'],
+            ['全选', '标为已读', '标为未读', '归档', '删除', '退出'],
         )
-        assert.ok(actions.slice(1).every((i) => i.enabled === false))
+        assert.ok(actions.slice(1, -1).every((i) => i.enabled === false))
+        assert.equal(items.at(-2)?.kind, 'separator')
+        assert.notEqual(items.at(-1)?.enabled, false)
     })
     assert.ok(app.render().some((n) => n.text === '项目 · 已选 0 个会话'))
     required(app.render().find((n) => n.key === row)).onPress()
@@ -70,9 +152,9 @@ test('批量菜单不改变选择，空选禁用操作，退出独立且支持 E
     await batchAction(app, 'all')
     assert.ok(app.render().some((n) => n.text === '项目 · 已选 0 个会话'))
     required(app.render().find((n) => n.keys?.includes('Escape') && n.onKey)).onKey({ keyName: 'Escape' })
-    assert.ok(app.render().some((n) => n.key === 'sidebar-search'))
+    assert.ok(!app.render().some((n) => n.key === 'batch-toolbar'))
 })
-test('项目范围全选归档，确认数量与请求服务器正确', async () => {
+test('Project-wide archive confirms the selected count and targets the correct server', async () => {
     const app = fixture()
     await app.ready
     let confirmation: { title: string } | undefined
@@ -81,18 +163,15 @@ test('项目范围全选归档，确认数量与请求服务器正确', async ()
         return true
     }
     required(app.render().find((n) => n.label === '项目 · 批量选择')).onPress()
-    assert.equal(
-        app.render().some((n) => n.kind === 'field'),
-        false,
-    )
+    assert.ok(app.render().some((n) => n.key === 'sidebar-search'))
     await batchAction(app, 'all')
     await batchAction(app, 'archive')
     assert.match(required(confirmation).title, /1 个会话/)
     assert.deepEqual(app.writes, [['PATCH', '/api/session/a', { archived: true }, { server: 'local' }]])
-    required(app.render().find((n) => n.text === '退出')).onPress()
-    assert.ok(app.render().some((n) => n.kind === 'field'))
+    await batchAction(app, 'exit')
+    assert.ok(!app.render().some((n) => n.key === 'batch-toolbar'))
 })
-test('确认期间会话离开未读分组后不删除', async () => {
+test('Deletion skips sessions that leave Unread during confirmation', async () => {
     let data = [{ id: 'a', projectID: 'p', time: { created: 1, updated: 2, idle: 5, viewed: 1 }, title: 'U' }]
     let finish!: (confirmed: boolean) => void,
         writes: unknown[][] = []
@@ -121,7 +200,7 @@ test('确认期间会话离开未读分组后不删除', async () => {
     await pending
     assert.deepEqual(writes, [])
 })
-test('失败项在视图收缩后仍保留勾选', async () => {
+test('Failed actions stay selected as the visible list shrinks', async () => {
     let finish!: (confirmed: boolean) => void
     const app = fixture({
         seed: { config: { projects: { maxRows: 1 } } },
@@ -179,7 +258,7 @@ test('失败项在视图收缩后仍保留勾选', async () => {
     assert.equal(check?.checked, true)
     assert.equal(app.writes.length, 2)
 })
-test('项目右键提供打开目录、复制路径和关闭，取消不操作', async () => {
+test('Project menus open folders, copy paths and close projects without acting on cancellation', async () => {
     const path = 'D:\\工作 目录\\A & B',
         calls: unknown[] = [],
         messages: string[] = []
@@ -241,7 +320,7 @@ for (const [action, expected] of [
     ['below', ['c']],
     ['project', ['a', 'b', 'c']],
 ] as [string, string[]][]) {
-    test('按项目列表顺序关闭且不影响其他项目或服务器：' + action, async () => {
+    test('Closing follows project order and leaves other projects and servers intact: ' + action, async () => {
         const closed: string[] = []
         const app = fixture({
             seed: { config: { projects: { maxRows: 2 } } },
@@ -291,7 +370,7 @@ for (const [action, expected] of [
         assert.ok(get('local:project:p'))
     })
 }
-test('右键复制、标记未读、置顶只作用于指定会话', async () => {
+test('Copy, mark unread and pin affect only the targeted session', async () => {
     const app = fixture()
     await app.ready
     let action: string, copy

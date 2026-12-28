@@ -10,7 +10,8 @@ export interface Options {
     onSignalVersionRead?: () => void
 }
 type Rect = { x: number; y: number; width: number; height: number }
-// 各用例会替换服务方法或删除旧宿主缺失的接口，动态属性限制在模拟宿主边界。
+// Keep dynamic properties at the mock boundary so tests can replace
+// services or remove APIs missing from older hosts.
 type Services = Record<string, Record<string, any>>
 export type MenuItem = {
     id?: string
@@ -115,6 +116,7 @@ function fixture(options: Options = {}) {
         },
         Sessions: { List: () => [], Routed: () => null, Changed: signal(), RoutedChanged: signal() },
         Tabs: {
+            Changed: signal(),
             Open: (x: object) => {
                 opened.push(x)
                 return 't'

@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
 import { mockI18n } from './i18n.ts'
-// 测试用例和源码使用 ESM。仅在内存中转换为同步加载函数，让每个模拟窗口独享模块状态。
+// Convert ESM to synchronous factories in memory so each simulated
+// window can own a separate module cache.
 const compiled = new Map<string, { source: string; fn: Function }>()
 function compile(file: string) {
     const source = fs.readFileSync(file, 'utf8')
