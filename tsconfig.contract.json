@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@opencode/plugin": ["./node_modules/opencode-contract-122/gui-experimental/types/plugin.d.ts"],
+      "@opencode/ui": ["./node_modules/opencode-contract-122/gui-experimental/types/ui.d.ts"],
+      "@rune/ui": ["./node_modules/opencode-contract-122/gui-experimental/types/ui.d.ts"]
+    }
+  },
+  "files": ["node_modules/opencode-contract-122/gui-experimental/opencode.d.ts"]
+}

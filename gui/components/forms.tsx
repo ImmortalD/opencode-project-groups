@@ -186,7 +186,7 @@ export function numericInputs(ctx: WindowContext, host: Host) {
       state.draft = String(value)
       state.editor.SetText(String(value))
     }
-    const unitLabel = (count: number) => unit === 'px' ? unit : tr(unit, { count })
+    const unitLabel = (count: number) => (unit === 'px' ? unit : tr(unit, { count }))
     const arrow = (delta: number) => (
       <frame
         key={id + (delta > 0 ? '-up' : '-down')}

@@ -2,22 +2,22 @@
 // membership, a status describes one row, and a summary may also
 // count projects or sessions.
 export const GROUP = {
-    RUNNING: 'running',
-    UNREAD: 'unread',
-    PROJECTS: 'projects',
-    RECENT: 'recent',
-    CHATS: 'chats',
+  RUNNING: 'running',
+  UNREAD: 'unread',
+  PROJECTS: 'projects',
+  RECENT: 'recent',
+  CHATS: 'chats',
 } as const
 export type Group = (typeof GROUP)[keyof typeof GROUP]
 export const GROUPS = Object.values(GROUP)
 export const isStatusGroup = (key: string) => key === GROUP.RUNNING || key === GROUP.UNREAD
 
 export const STATUS = {
-    RUNNING: 'running',
-    UNREAD: 'unread',
-    PENDING: 'pending',
-    ERROR: 'error',
-    INPUT: 'input',
+  RUNNING: 'running',
+  UNREAD: 'unread',
+  PENDING: 'pending',
+  ERROR: 'error',
+  INPUT: 'input',
 } as const
 export type Status = (typeof STATUS)[keyof typeof STATUS]
 export const STATUSES = Object.values(STATUS)
@@ -42,14 +42,14 @@ export const PARTS = Object.values(PART)
 // choices accepted when restoring settings. Chats have no parent
 // projects to count.
 export function headerItems(group: Group): SummaryKey[] {
-    switch (group) {
-        case GROUP.RUNNING:
-            return [STATUS.RUNNING, SUMMARY.PROJECTS]
-        case GROUP.UNREAD:
-            return [...STATUSES.filter((key) => key !== STATUS.RUNNING), SUMMARY.PROJECTS]
-        case GROUP.CHATS:
-            return [...STATUSES, SUMMARY.SESSIONS]
-        default:
-            return [...STATUSES, SUMMARY.PROJECTS, SUMMARY.SESSIONS]
-    }
+  switch (group) {
+    case GROUP.RUNNING:
+      return [STATUS.RUNNING, SUMMARY.PROJECTS]
+    case GROUP.UNREAD:
+      return [...STATUSES.filter((key) => key !== STATUS.RUNNING), SUMMARY.PROJECTS]
+    case GROUP.CHATS:
+      return [...STATUSES, SUMMARY.SESSIONS]
+    default:
+      return [...STATUSES, SUMMARY.PROJECTS, SUMMARY.SESSIONS]
+  }
 }

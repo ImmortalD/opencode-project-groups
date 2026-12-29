@@ -4,49 +4,25 @@ import { GROUP } from '../constants/groups'
 import { SCOPE } from '../constants/options'
 import { reorder } from '../core/ordering'
 import { listCache } from './list-cache'
-import { SECTION_INSET, RESIZE_HANDLE } from '../navigation/constants'
+import { sidebarLayout } from './sidebar-layout'
 import { sessionKey, projectKey } from '../core/keys'
 import { paginationTracker } from './pagination'
 import { tr } from '../i18n/index'
 import { batchControls, batchRows, isSessionGroup, type Batch } from './batch-menu'
 import { sessionList } from './session-list'
-import { sessionRow } from './session-row'
+import { appendSessions } from './sidebar-rows'
 import { searchBar } from './search-bar'
 import { HEADER_HEIGHT, ROW_GAP } from '../constants/metrics'
 import type { Host, Store, Group, Row, ProjectRow, WindowMetrics, LayoutObserver, ListRow } from '../types/types'
 import { labels } from '../core/groups'
 import { summaryItems, loadRow, pageHeight } from '../components/display'
+import { headerActions } from './header-actions'
 import { groupHeader } from './group-header'
 import { dragController, type Move, type Target } from './drag'
 import type { SummaryItem } from '../components/display'
 import { button, weak, toggle } from '../components/controls'
 import { actions } from '../services/actions'
 import { viewport } from './viewport'
-import { sidebarWidth, sidebarHeight } from '../navigation/geometry'
-
-// Without measured section bounds, reserve 178 logical pixels for
-// the native shortcuts and outer margins above and below the list.
-const estimatedHeight = (windowHeight: number) => Math.max(80, Math.round(windowHeight) - 178)
-
-// Prefer the overlay's logical height. A parent window can report
-// physical pixels, so account for display scaling before applying
-// the same estimate.
-function fallbackHeight(host: Host, metrics: WindowMetrics) {
-  const observed = Number(metrics?.height)
-  if (Number.isFinite(observed) && observed > 0) {
-    return estimatedHeight(observed)
-  }
-  try {
-    const bounds = host.svc('Windows')?.ParentBounds?.()
-    const height = Number(bounds?.height),
-      scale = Number(bounds?.scale)
-    if (Number.isFinite(height) && height > 0) {
-      const logical = height / (Number.isFinite(scale) && scale > 0 ? scale : 1)
-      return estimatedHeight(logical)
-    }
-  } catch {}
-  return 540
-}
 
 // Keep interaction state inside the window registration. A second
 // window can share persisted preferences while maintaining its own
@@ -55,6 +31,7 @@ function registerSidebar(
   ctx: WindowContext,
   desktop: Host,
   changed: ScriptSignal,
+  data: ScriptSignal,
   store: Store,
   layout: LayoutObserver,
   metrics: WindowMetrics,
@@ -88,7 +65,8 @@ function registerSidebar(
   // through the shared signal.
   const interaction = ctx.CreateSignal()
   const redraw = () => interaction.Fire()
-  const version = () => [changed.Version(), interaction.Version(), editor.Version(), clock.Version()].join(':')
+  const version = () =>
+    [changed.Version(), data.Version(), interaction.Version(), editor.Version(), clock.Version()].join(':')
   const drag = dragController(host, store, redraw, () => !!batch)
   // Supply the width probe only to hosts without layout bounds. An
   // unchanged measurement must not start another layout cycle.
@@ -163,19 +141,7 @@ function registerSidebar(
     }
   })
   function render() {
-    const snapshot = layout?.snapshot?.()
-    const outerWidth = sidebarWidth(snapshot)
-    // Convert all three width sources to section coordinates. The
-    // legacy estimate excludes the resize handle, while the internal
-    // probe already excludes both margins.
-    const outer = outerWidth ?? (metrics.sidebarWidth == null ? undefined : metrics.sidebarWidth + RESIZE_HANDLE)
-    const section =
-      outerWidth == null && metrics.sectionWidth != null
-        ? metrics.sectionWidth
-        : (outer ?? Infinity) - 2 * SECTION_INSET
-    const measuredWidth = Math.min(snapshot?.sidebarSections?.width ?? Infinity, section - 10)
-    const measuredHeight = sidebarHeight(snapshot)
-    const availableHeight = measuredHeight ?? fallbackHeight(host, metrics)
+    const { measuredWidth, availableHeight } = sidebarLayout(host, layout, metrics)
     const p = store.get(),
       nodes: ListRow[] = []
     const append = (key: string, height: number, render: () => UiNode) => nodes.push({ key, height, render })
@@ -191,7 +157,16 @@ function registerSidebar(
     // while selecting. The search editor stays shared so exiting keeps
     // the latest query.
     function begin(key: string, name: string) {
-      batch = { key, name, server: snap.server, currentQuery, selected: [], folded: [], before: expanded, busy: false }
+      batch = {
+        key,
+        name,
+        server: snap.server,
+        currentQuery,
+        selected: new Set(),
+        folded: [],
+        before: expanded,
+        busy: false,
+      }
       expanded = { ...expanded }
       redraw()
     }
@@ -225,12 +200,18 @@ function registerSidebar(
     // Track activation only during ordinary browsing. A draft opened
     // during a search still needs to be revealed when the full list
     // becomes visible again.
-    const revealDraft = !batch && !searching && snap.active && snap.active !== previousActive &&
-      snap.sessions.some((row) => row.id === snap.active && row.draftTab) ? snap.active : undefined
+    const revealDraft =
+      !batch &&
+      !searching &&
+      snap.active &&
+      snap.active !== previousActive &&
+      snap.sessions.some((row) => row.id === snap.active && row.draftTab)
+        ? snap.active
+        : undefined
     if (!batch && !searching) previousActive = snap.active
-    const seen = new Set(),
-      indices: number[] = []
+    const indices: number[] = []
     matches = []
+    const results = { seen: new Set<string>(), indices, matches }
     // Accumulate drag positions in the same order as virtual rows.
     // Empty lists and pagination controls contribute height even though
     // they cannot be dragged.
@@ -250,7 +231,7 @@ function registerSidebar(
       // Narrowing a search removes checks outside the results. Clearing
       // the query later must never silently reselect those sessions.
       const matching = new Set(scopeRows.map((row) => row.key))
-      batch.selected = batch.selected.filter((key) => matching.has(key))
+      for (const key of batch.selected) if (!matching.has(key)) batch.selected.delete(key)
     }
     const { batchMenu, toolbar } = batchControls(
       host,
@@ -316,49 +297,23 @@ function registerSidebar(
           redraw()
         }
       }
-      const actions = []
-      if (!batch) {
-        if (!searching && (project || key === GROUP.CHATS))
-          actions.push(
-            button(
-              '＋',
-              () => {
-                // Wait for a real tab ID before opening the group. Both project
-                // creation and asynchronous scratch creation can fail without
-                // creating a draft.
-                const remember = (id?: string | null) => {
-                  if (!id) return
-                  tracker.remember(id, cache.source, project?.id)
-                  if (closed) store.set({ folded: store.get().folded.filter((k) => k !== key) })
-                  redraw()
-                }
-                if (project) remember(host.create(project))
-                else task.spawn(async () => remember(await host.createChat()))
-              },
-              { help: tr('sidebar.newSession'), revealOnHover: true, w: 22 },
-            ),
-          )
-        // A matching header remains a valid batch entry during search.
-        // Creation and configuration controls stay unavailable until
-        // ordinary browsing resumes.
-        if (!searching || hasRows) actions.push(
-          button('☑', () => begin(key, name), {
-            label: tr('batch.start', { name }),
-            help: tr('batch.title'),
-            focusReturn: 'batch-toolbar',
-            revealOnHover: true,
-            w: 22,
-          }),
-        )
-        if (!project && !searching)
-          actions.push(
-            button('⚙', () => ops.quick(section, 'options-' + key), {
-              key: 'options-' + key,
-              help: tr('group.settings'),
-              w: 24,
-            }),
-          )
-      }
+      const actions = headerActions({
+        host,
+        project,
+        section,
+        key,
+        name,
+        searching,
+        hasRows,
+        batch: !!batch,
+        begin,
+        quick: ops.quick,
+        remember(id) {
+          tracker.remember(id, cache.source, project?.id)
+          if (closed) store.set({ folded: store.get().folded.filter((k) => k !== key) })
+          redraw()
+        },
+      })
       const group = project ? GROUP.PROJECTS : 'sections'
       // Project order is stored per server. Reordering a top-level group
       // changes the shared group order without touching any session list.
@@ -436,35 +391,19 @@ function registerSidebar(
         revealDraft,
         cache,
       })
-      const { config: cfg, sorted, items, height, indent, paged } = model
+      const { config: cfg, sorted, items, indent, paged } = model
       if (revealDraft && items.length > (expanded[key] || cfg.maxRows)) expanded[key] = items.length
-      const step = height + ROW_GAP
-      // Share target positions across project lists to support
-      // cross-project moves. Ordinary groups get isolated arrays to
-      // prevent accidental cross-group drops.
-      const positions = project ? projectTargets : []
-      items.forEach((x, i) => positions.push({ id: x.key, center: top + i * step + height / 2, project }))
-      top += items.length ? items.length * step : 16
-      if (paged) top += pageHeight
-      if (batch) displayed.push(...items)
-      items.forEach((x) => {
-        // Store the first virtual row index for each matching session.
-        // Arrow navigation then visits each result once and can scroll
-        // directly to its first appearance.
-        if (searching && !batch && !seen.has(x.key)) {
-          seen.add(x.key)
-          indices.push(nodes.length)
-          matches.push(x)
-        }
-        nodes.push({
-          key: key + '-' + (x.draftTab ? x.id : x.key),
-          height: step,
-          clock: { session: x, config: cfg, group },
-          render: () => sessionRow(rowContext, model, positions, x),
-        })
+      top = appendSessions({
+        nodes,
+        top,
+        model,
+        project,
+        projectTargets,
+        rowContext,
+        displayed: batch ? displayed : undefined,
+        results: searching && !batch ? results : undefined,
       })
-      if (!items.length && !searching)
-        append(key + '-empty', 16, () => weak(tr('project.noSessions')))
+      if (!items.length && !searching) append(key + '-empty', 16, () => weak(tr('project.noSessions')))
       if (paged)
         append(key + '-more', pageHeight, () =>
           loadRow(
@@ -482,9 +421,16 @@ function registerSidebar(
           ),
         )
     }
-    const bar = searchBar(editor, q, searching, clear, () => {
-      if (!batch && matches[focus]) ops.opened(matches[focus])
-    }, redraw)
+    const bar = searchBar(
+      editor,
+      q,
+      searching,
+      clear,
+      () => {
+        if (!batch && matches[focus]) ops.opened(matches[focus])
+      },
+      redraw,
+    )
     // Normal and batch views use the same header, folding and height
     // calculations. Limit which groups are visited instead of building
     // a separate layout.

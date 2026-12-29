@@ -2,6 +2,7 @@ import type { Host, Store, Group, Groups, Point, Row, Search } from '../types/ty
 import { tr, selectionLabel } from '../i18n/index'
 import { GROUP } from '../constants/groups'
 import { labels } from '../core/groups'
+import { isSessionAction } from '../core/batch'
 import { filteredGroups } from './list-cache'
 import { BATCH_HEIGHT } from '../constants/metrics'
 import type { actions } from '../services/actions'
@@ -13,7 +14,7 @@ export interface Batch {
   key: string
   name: string
   server: string | null
-  selected: string[]
+  selected: Set<string>
   folded: string[]
   before: Record<string, number>
   busy: boolean
@@ -54,8 +55,7 @@ export function batchControls(
   // current scope. A stale selection must not inflate a
   // destructive confirmation.
   function selectedKeys(b: Batch) {
-    const keys = new Set(b.selected)
-    return scopeRows.filter((x) => keys.has(x.key)).map((x) => x.key)
+    return scopeRows.filter((x) => b.selected.has(x.key)).map((x) => x.key)
   }
   async function batchMenu(e: Partial<Point>) {
     const batch = current()
@@ -64,9 +64,9 @@ export function batchControls(
     // previously checked sessions in scope for explicit actions.
     const b = batch,
       keys = displayed.map((x) => x.key)
-    const all = keys.length > 0 && keys.every((k) => b.selected.includes(k))
+    const all = keys.length > 0 && keys.every((k) => b.selected.has(k))
     const targets = selectedKeys(b)
-    const hasDraft = scopeRows.some((row) => row.draftTab && targets.includes(row.key))
+    const hasDraft = scopeRows.some((row) => row.draftTab && b.selected.has(row.key))
     const actions = [
       ['read', tr('batch.read')],
       ['unread', tr('batch.unread')],
@@ -80,7 +80,10 @@ export function batchControls(
         { id: 'all', title: all ? tr('batch.deselect') : tr('batch.select'), enabled: keys.length > 0 },
         { kind: 'separator' },
         ...actions.map(([id, title]) => ({
-          id, title, enabled: targets.length > 0 && !(hasDraft && id === 'archive'), danger: id === 'delete',
+          id,
+          title,
+          enabled: targets.length > 0 && !(hasDraft && id === 'archive'),
+          danger: id === 'delete',
         })),
         { kind: 'separator' },
         { id: 'exit', title: tr('action.exit') },
@@ -94,13 +97,15 @@ export function batchControls(
     // Preserve checks in temporarily folded sections when toggling the
     // visible subset.
     if (action === 'all') {
-      b.selected = all
-        ? b.selected.filter((k) => !keys.includes(k))
-        : Array.from(new Set([...b.selected, ...keys]))
+      for (const key of keys) {
+        if (all) b.selected.delete(key)
+        else b.selected.add(key)
+      }
       redraw()
       return
     }
-    if (!targets.length || (hasDraft && action === 'archive') || !actions.some(([id]) => id === action)) return
+    if (!targets.length || !isSessionAction(action) || action === 'rename' || (hasDraft && action === 'archive'))
+      return
     // Lock selection changes until this operation finishes. The finally
     // block releases the toolbar even when the host rejects a dialog
     // or request.
@@ -110,13 +115,14 @@ export function batchControls(
       const result = await ops.run(scopeFor(b), targets, action, () => {
         if (current() !== b) return []
         return scopeFor(b)
-          .filter((x) => b.selected.includes(x.key))
+          .filter((x) => b.selected.has(x.key))
           .map((x) => x.key)
       })
       // Remove successful targets and sessions that left the scope. Keep
       // failures checked so the user can retry without selecting them again.
       const live = new Set(scopeFor(b).map((x) => x.key))
-      b.selected = b.selected.filter((k) => live.has(k) && !result.succeeded.includes(k))
+      for (const key of result.succeeded) b.selected.delete(key)
+      for (const key of b.selected) if (!live.has(key)) b.selected.delete(key)
     } finally {
       b.busy = false
       redraw()

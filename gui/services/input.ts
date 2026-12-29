@@ -1,4 +1,4 @@
-import { draftId, sessionKey } from '../core/keys'
+import { draftId, isDraftTab, sessionKey } from '../core/keys'
 
 // Composer exposes only the active editor. Remember which sessions
 // have unsent content so inactive rows can still show a typing
@@ -21,22 +21,22 @@ const CALIBRATION_INTERVAL = 30
 function connectInput(ctx: WindowContext, invalidate: () => void) {
   // Composer and tab capabilities vary by Desktop version. A missing
   // optional service should disable only the behavior that relies on it.
-  const svc = (name: string): any => {
+  function optional<T>(read: () => T): T | undefined {
     try {
-      return (ctx.GetService as (key: any) => any)(name)
+      return read()
     } catch {
       return undefined
     }
   }
-  const composer = svc('Composer')
-  const sessions = svc('Sessions')
-  const tabs = svc('Tabs')
+  const composer = optional(() => ctx.GetService('Composer'))
+  const sessions = optional(() => ctx.GetService('Sessions'))
+  const tabs = optional(() => ctx.GetService('Tabs'))
   // Accept a store only if it supports both reading and writing. The
   // current window can still track input changes in memory without
   // durable storage.
   const store = (() => {
     try {
-      const value = svc('Store')?.Value?.('input', [])
+      const value = ctx.GetService('Store')?.Value<string[]>('input', [])
       return value && typeof value.Get === 'function' && typeof value.Set === 'function' ? value : null
     } catch {
       return null
@@ -129,24 +129,24 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
   // Prefer IsEmpty because a composer with attachments can have no
   // text. Older hosts exposing only Text can report only the textual
   // part of a draft.
-  function readComposer(): boolean {
-    if (!composer) return false
+  function readComposer(): boolean | undefined {
+    if (!composer) return
     try {
       if (typeof composer.IsEmpty === 'function') return !composer.IsEmpty()
       if (typeof composer.Text === 'function') {
         const text = composer.Text()
         return typeof text === 'string' && text.trim().length > 0
       }
-      return false
     } catch {
-      return false
+      // A transient host error is not evidence of an empty editor.
+      return undefined
     }
   }
 
-  function activeTab(): any {
+  function activeTab(): TabInfo | undefined {
     try {
       const list = tabs?.List?.()
-      return Array.isArray(list) ? list.find((tab: any) => tab?.active) : undefined
+      return Array.isArray(list) ? list.find((tab) => tab.active) : undefined
     } catch {
       return undefined
     }
@@ -157,12 +157,8 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
   // input to it would color the wrong row.
   function target(): InputTarget | null {
     const tab = activeTab()
-    if (tab?.kind === 'draft' && !tab.sessionId)
-      return { key: sessionKey(tab.server, draftId(tab.id)), id: tab.id, draft: true }
-    let routed: any
-    try {
-      routed = sessions?.Routed?.()
-    } catch {}
+    if (tab && isDraftTab(tab)) return { key: sessionKey(tab.server, draftId(tab.id)), id: tab.id, draft: true }
+    const routed = optional(() => sessions?.Routed?.())
     if (routed?.id) {
       const serverId = routed.serverId ?? tab?.server ?? ''
       return { key: sessionKey(serverId, routed.id), id: routed.id, draft: false }
@@ -191,6 +187,7 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
     const cur = target()
     if (!active || !cur) return
     const value = readComposer()
+    if (value === undefined) return
     if (value || strong) (cur.draft ? flipDraft : mark)(cur.key, value)
   }
 
@@ -213,10 +210,8 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
     scheduleSync(RESTORE_DELAY, true)
   }
 
-  function connect(signal: any, fn: (...args: any[]) => void) {
-    try {
-      signal?.Connect?.(fn)
-    } catch {}
+  function connect<T extends unknown[]>(signal: Signal<T> | undefined, fn: () => void) {
+    optional(() => signal?.Connect?.(fn))
   }
 
   connect(composer?.TextChanged, () => syncActive(true))
@@ -234,10 +229,13 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
     // Drop indicators for both closed drafts and tabs that acquired a
     // session ID. Restrict cleanup to pending tabs so ordinary sessions
     // retain their saved state.
-    if (pending.size) {
-      const open = new Set<string>((tabs.List() as TabInfo[])
-        .filter((t) => t.kind === 'draft' && !t.sessionId)
-        .map((t) => sessionKey(t.server, draftId(t.id))))
+    if (pending.size && tabs?.List) {
+      const open = new Set<string>(
+        tabs
+          .List()
+          .filter(isDraftTab)
+          .map((t) => sessionKey(t.server, draftId(t.id))),
+      )
       for (const key of pending) if (!open.has(key)) pending.delete(key)
     }
     calibrate()
@@ -275,6 +273,14 @@ function connectInput(ctx: WindowContext, invalidate: () => void) {
   connect(ctx.Disposing, stop)
 
   return {
+    forget(keys: Iterable<string>) {
+      let changed = false
+      for (const key of keys) if (remembered.delete(key)) changed = true
+      if (changed) {
+        persist()
+        invalidate()
+      }
+    },
     has(serverId: string, id: string) {
       return remembered.has(sessionKey(serverId ?? '', id))
     },

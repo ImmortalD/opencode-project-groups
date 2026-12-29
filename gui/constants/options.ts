@@ -12,21 +12,21 @@ export type ValueOf<T> = T[keyof T]
 // A zero filter disables the age limit. A negative rail distance is
 // valid because the user can move the rail across the reference edge.
 export const LIMITS = {
-    maxRows: { min: 1, max: 9999, default: 5 },
-    filterDays: { min: 0, max: 9999, default: 0 },
-    relativeDays: { min: 1, max: 9999, default: 30 },
-    distance: { min: -500, max: 999, default: 6 },
+  maxRows: { min: 1, max: 9999, default: 5 },
+  filterDays: { min: 0, max: 9999, default: 0 },
+  relativeDays: { min: 1, max: 9999, default: 30 },
+  distance: { min: -500, max: 999, default: 6 },
 } as const
 
 // Fall back to the normal default for malformed preferences.
 // Clamping a corrupt page size to the maximum could mount
 // thousands of rows.
 export function integer(value: unknown, range: { min: number; max: number; default: number }) {
-    return typeof value === 'number' && Number.isInteger(value) && value >= range.min && value <= range.max
-        ? value
-        : range.default
+  return typeof value === 'number' && Number.isInteger(value) && value >= range.min && value <= range.max
+    ? value
+    : range.default
 }
 
 export function option<T extends string | number>(choices: Record<string, T>, value: unknown, fallback: T): T {
-    return Object.values(choices).find((choice) => choice === value) ?? fallback
+  return Object.values(choices).find((choice) => choice === value) ?? fallback
 }

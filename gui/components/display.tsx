@@ -152,7 +152,7 @@ function rowInfo(
   const duration = !x.busy && x.unread && c.unreadDuration ? elapsed(x.duration ?? NaN) : ''
   const time = x.busy
     ? key !== GROUP.UNREAD && c.duration
-      ? elapsed(x.pausedMs ?? (now - (x.started ?? NaN)))
+      ? elapsed(x.pausedMs ?? now - (x.started ?? NaN))
       : ''
     : key !== GROUP.RUNNING && duration
       ? tr('time.took', { duration })

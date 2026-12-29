@@ -2,11 +2,11 @@
 // logical pixels using full widths for Chinese and average half
 // widths for Latin text.
 export function textWidth(text: string, size: number) {
-    let units = 0
-    // At 10 px, Desktop 2.6.7 renders Projects about 39 px wide. Allow
-    // extra space for the heavier header font.
-    for (const char of text) units += char.charCodeAt(0) < 128 ? 0.51 : 1
-    return Math.ceil(units * size)
+  let units = 0
+  // At 10 px, Desktop 2.6.7 renders Projects about 39 px wide. Allow
+  // extra space for the heavier header font.
+  for (const char of text) units += char.charCodeAt(0) < 128 ? 0.51 : 1
+  return Math.ceil(units * size)
 }
 
 // Virtual list estimates and rendered controls must agree on these

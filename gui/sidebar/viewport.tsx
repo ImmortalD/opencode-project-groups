@@ -2,11 +2,11 @@ import { BATCH_HEIGHT, ROW_GAP, TOOLBAR_HEIGHT } from '../constants/metrics'
 import { tr } from '../i18n/index'
 import type { Store, ListRow, ScrollState } from '../types/types'
 import ui from '@opencode/ui'
+import { clamp } from '../core/values'
 
 // Make the probe wider than the largest sidebar so the horizontal
 // scroll range always reveals the inner viewport width.
 const PROBE_WIDTH = 1024
-const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(x, hi))
 
 // Desktop owns wheel scrolling and virtual row mounting. Thumb
 // drags issue scrollToIndex requests against that same list so both
@@ -73,10 +73,15 @@ function viewport(store: Store, redraw: () => void, scroll: ScrollState, onWidth
       [
         // The hidden probe reports the section's inner width on resize.
         onWidth ? (
-          <row key="sidebar-width" pin={{ left: 0, right: 0, top: 0 }} h={0} scrollX={true}
+          <row
+            key="sidebar-width"
+            pin={{ left: 0, right: 0, top: 0 }}
+            h={0}
+            scrollX={true}
             onScroll={({ maxX }) => {
               if (maxX != null && maxX > 0 && maxX < PROBE_WIDTH) onWidth(PROBE_WIDTH - maxX)
-            }}>
+            }}
+          >
             <box w={PROBE_WIDTH} h={1} />
           </row>
         ) : null,
@@ -129,13 +134,14 @@ export function scrollingList(name: string, redraw: () => void, scroll?: ScrollS
     // Edge scrolling requests a row just beyond the current viewport.
     // Stop the drag controller's repeat loop when there is no more
     // content in that direction.
-    if (scroll) scroll.step = (direction) => {
-      if (direction < 0 ? offset <= 0 : offset >= range) return false
-      const edge = direction < 0 ? offset - 32 : offset + height + 32
-      request = rowAt(edge)
-      redraw()
-      return true
-    }
+    if (scroll)
+      scroll.step = (direction) => {
+        if (direction < 0 ? offset <= 0 : offset >= range) return false
+        const edge = direction < 0 ? offset - 32 : offset + height + 32
+        request = rowAt(edge)
+        redraw()
+        return true
+      }
     // Size the thumb by the visible fraction of the content. Enforce a
     // minimum hit area and map the full scroll range to the
     // remaining track length.

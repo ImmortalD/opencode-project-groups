@@ -1,6 +1,6 @@
 import ui from '@opencode/ui'
 import { tr } from '../i18n/index'
-import { toggle } from '../core/ordering'
+import { rowKey } from '../core/keys'
 import type { Host, Row } from '../types/types'
 import type { actions } from '../services/actions'
 import type { Batch, batchControls } from './batch-menu'
@@ -59,7 +59,7 @@ export function sessionRow(
     const current = context.batch()
     if (!current) return ops.opened(row)
     if (!current.busy) {
-      current.selected = toggle(current.selected, row.key)
+      if (!current.selected.delete(row.key)) current.selected.add(row.key)
       context.redraw()
     }
   }
@@ -69,7 +69,7 @@ export function sessionRow(
   // appearances of the same session need separate focus, hover
   // and drag targets.
   const wrapper: UiFrameProps = {
-    key: key + '-' + (row.draftTab ? row.id : row.key),
+    key: rowKey(key, row),
     w: 'full',
     cursor: lifted ? 'grabbing' : 'default',
     onPress: press,
@@ -98,7 +98,7 @@ export function sessionRow(
       onPress: press,
     },
     [
-      batch ? <checkbox text="" presentation={true} checked={batch.selected.includes(row.key)} /> : null,
+      batch ? <checkbox text="" presentation={true} checked={batch.selected.has(row.key)} /> : null,
       ...children,
       drag.insertion(listKey, row.key),
       drag.preview(listKey, row.key, title, height),

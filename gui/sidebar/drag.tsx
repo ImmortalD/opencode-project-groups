@@ -3,6 +3,10 @@ import type { Host, Store, Row, ProjectRow, ScrollState, Placement } from '../ty
 import { orderKey } from '../core/keys'
 import { GROUP } from '../constants/groups'
 
+const EDGE = { inset: 22, threshold: 5, startSeconds: 0.12, repeatSeconds: 0.16 } as const
+const DROP_DISTANCE = 36
+const HEADER_THRESHOLD = 26
+
 // Centers are measured in scroll-content coordinates. Project
 // headers are valid cross-project targets even when their
 // children are folded.
@@ -43,11 +47,10 @@ export function dragController(host: Host, store: Store, redraw: () => void, sel
   // inherit the old loop.
   function autoScroll(token: object) {
     if (gesture?.token !== token || !gesture.edge) return
-    if (scroll.step(gesture.edge)) task.delay(0.16, () => autoScroll(token))
+    if (scroll.step(gesture.edge)) task.delay(EDGE.repeatSeconds, () => autoScroll(token))
   }
 
   function forView(server: string | null, searching: boolean) {
-
     // A session can appear in several groups at once. Scope the
     // insertion marker to the destination list so a matching key
     // elsewhere stays unmarked.
@@ -131,14 +134,14 @@ export function dragController(host: Host, store: Store, redraw: () => void, sel
         // Reject drops far from every row so empty space cannot silently
         // reorder a session.
         const cross = session && nearest.project && nearest.project.id !== session.projectId
-        const outside = session && (Math.abs(nearest.center - y) > 36 || (nearest.header && !cross))
+        const outside = session && (Math.abs(nearest.center - y) > DROP_DISTANCE || (nearest.header && !cross))
         // Expanded groups can be taller than the viewport. Allow a
         // deliberate header drag to reach the adjacent header without
         // crossing every child row.
         const adjacent = rows[rows.indexOf(origin) + Math.sign(e.dy)]
         const to = outside
           ? id
-          : !session && nearest === origin && Math.abs(dy) >= 26 && adjacent
+          : !session && nearest === origin && Math.abs(dy) >= HEADER_THRESHOLD && adjacent
             ? adjacent.id
             : nearest.id
         const after = cross ? nearest.header || y > nearest.center : dy > 0
@@ -158,7 +161,14 @@ export function dragController(host: Host, store: Store, redraw: () => void, sel
           // Start scrolling within 22 px of either edge. Ignore motion of
           // five pixels or less so clicking a row near the boundary leaves
           // the viewport still.
-          const edge = session && Math.abs(e.dy) > 5 ? (pos < 22 ? -1 : pos > scroll.height - 22 ? 1 : 0) : 0
+          const edge =
+            session && Math.abs(e.dy) > EDGE.threshold
+              ? pos < EDGE.inset
+                ? -1
+                : pos > scroll.height - EDGE.inset
+                  ? 1
+                  : 0
+              : 0
           const start = edge && !gesture.edge
           const delta = e.dy
           gesture = {
@@ -179,7 +189,7 @@ export function dragController(host: Host, store: Store, redraw: () => void, sel
           }
           if (start) {
             const token = gesture.token
-            task.delay(0.12, () => autoScroll(token))
+            task.delay(EDGE.startSeconds, () => autoScroll(token))
           }
           redraw()
         }

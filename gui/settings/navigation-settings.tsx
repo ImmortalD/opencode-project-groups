@@ -82,17 +82,32 @@ export function navigationSettings(
                 (v) => save({ preview: option(PREVIEW, v, PREVIEW.ANSWER) }),
               ),
             ),
-            setting(tr('nav.mini'), tr('nav.miniHint'),
-              check(tr('nav.showMini'), n.minimized, (minimized) => save({ minimized }))),
-            setting(tr('nav.total'), tr('nav.totalHint'),
-              check(tr('nav.showTotal'), n.total, (total) => save({ total }))),
-            setting(tr('nav.numbers'), tr('nav.numbersHint'),
-              check(tr('nav.showNumbers'), n.numbers, (numbers) => save({ numbers }))),
-            ...(n.numbers ? [
-              setting(tr('nav.numberColor'), null,
-                colorButton('nav-number', n.numberColor, () =>
-                  colors.open(n.numberColor, (numberColor) => save({ numberColor })))),
-            ] : []),
+            setting(
+              tr('nav.mini'),
+              tr('nav.miniHint'),
+              check(tr('nav.showMini'), n.minimized, (minimized) => save({ minimized })),
+            ),
+            setting(
+              tr('nav.total'),
+              tr('nav.totalHint'),
+              check(tr('nav.showTotal'), n.total, (total) => save({ total })),
+            ),
+            setting(
+              tr('nav.numbers'),
+              tr('nav.numbersHint'),
+              check(tr('nav.showNumbers'), n.numbers, (numbers) => save({ numbers })),
+            ),
+            ...(n.numbers
+              ? [
+                  setting(
+                    tr('nav.numberColor'),
+                    null,
+                    colorButton('nav-number', n.numberColor, () =>
+                      colors.open(n.numberColor, (numberColor) => save({ numberColor })),
+                    ),
+                  ),
+                ]
+              : []),
           ]
         : []),
     ]),

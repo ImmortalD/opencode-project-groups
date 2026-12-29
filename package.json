@@ -10,7 +10,9 @@
   "exports": {
     "./gui-experimental": "./gui/plugin.toml"
   },
-  "files": ["gui"],
+  "files": [
+    "gui"
+  ],
   "keywords": [
     "opencode",
     "opencode-plugin",
@@ -19,17 +21,22 @@
   ],
   "scripts": {
     "check": "tsc --noEmit && tsc -p tests",
+    "check:contract": "tsc -p tsconfig.contract.json",
+    "test:performance": "node --test tests/integration/scale.test.ts tests/integration/list-cache.test.ts",
+    "format:check": "prettier --check \"gui/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"scripts/*.ts\"",
     "test": "node --test \"tests/unit/*.test.ts\" \"tests/integration/*.test.ts\"",
     "test:unit": "node --test \"tests/unit/*.test.ts\"",
     "test:integration": "node --test \"tests/integration/*.test.ts\"",
     "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.ts\"",
     "test:all": "npm test && npm run test:e2e",
     "icons": "node scripts/extract-icons.ts",
-    "prepublishOnly": "npm run check && npm test"
+    "prepublishOnly": "npm run check && npm run check:contract && npm test"
   },
   "devDependencies": {
     "@opencode/plugin": "2.6.7",
     "@types/node": "24.19.5",
+    "opencode-contract-122": "npm:@opencode/plugin@2.6.6",
+    "prettier": "3.6.2",
     "typescript": "5.9.3"
   }
 }

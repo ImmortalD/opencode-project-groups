@@ -306,7 +306,7 @@ button.moreRows.indent{margin-left:16px}
 <h1>会话分组与搜索</h1>
 <p>点击项目或「对话」旁的「＋」新建草稿。点击「模拟发送首条消息」转为正式会话。这里使用示例数据，刷新页面即可重置。</p>
 <div class="options"><button id="settingsDemo">打开会话管理设置</button></div>
-<p>右键项目可选择「文件资源管理器」「复制路径」或「关闭」。关闭仅影响示例，刷新可恢复。<a href="session-sidebar-review.md">阅读功能说明</a></p>
+<p>右键项目可选择「在文件资源管理器中显示」「复制路径」或「关闭」。关闭仅影响示例，刷新可恢复。<a href="session-sidebar-review.md">阅读功能说明</a></p>
 <div id="current"></div>
 <section><h2>运行中、未读与对话分组</h2>
 <p>「运行中」列出正在运行的会话。「未读」合并未读、待处理和错误会话，同一会话只列一次。「对话」集中显示未关联项目的会话。</p>
@@ -921,7 +921,7 @@ function group(key,title,count,projectId){
  if(isProject)b.oncontextmenu=e=>{
    e.preventDefault();if(batchMode)return
    const dir=path({p:projectId})
-   choose([['文件资源管理器',()=>notify('示例目录：'+dir)],[],['复制路径',async()=>{
+   choose([['在文件资源管理器中显示',()=>notify('示例目录：'+dir)],[],['复制路径',async()=>{
      try{await navigator.clipboard.writeText(dir);notify('已复制项目路径')}catch{prompt('请复制项目路径',dir)}
    }],[],['关闭',()=>{
      if(!confirmClose(listBaseIds(key)))return

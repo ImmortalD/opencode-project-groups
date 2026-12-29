@@ -42,7 +42,9 @@ export function sessionContent(
   // occupies the duration slot.
   return {
     help: [
-      projectName, title, x.directory,
+      projectName,
+      title,
+      x.directory,
       tr('time.createdTooltip', { date: dates[0] }),
       tr('time.updatedTooltip', { date: dates[1] }),
     ].join('\n'),
@@ -91,10 +93,14 @@ export function sessionContent(
           >
             {pinIcon(x.pin)}
           </frame>
-          {button('×', () => x.draftTab ? ops.closeDraft(x) : ops.flag(x.key, { hidden: true, idle: x.idle || 0 }), {
-            help: tr(x.draftTab ? 'tab.close' : 'session.hideUntilReply'),
-            w: 20,
-          })}
+          {button(
+            '×',
+            () => (x.draftTab ? ops.closeDraft(x) : ops.flag(x.key, { hidden: true, idle: x.idle || 0 })),
+            {
+              help: tr(x.draftTab ? 'tab.close' : 'session.hideUntilReply'),
+              w: 20,
+            },
+          )}
         </row>
       ),
     ],

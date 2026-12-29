@@ -12,23 +12,23 @@ let i18n: I18nService
 // Bind the window language service before building any labels.
 // Language changes need a redraw even when preferences are unchanged.
 export function bindLanguage(ctx: WindowContext, invalidate: () => void) {
-    i18n = ctx.GetService('I18n')
-    i18n.Changed.Connect(invalidate)
+  i18n = ctx.GetService('I18n')
+  i18n.Changed.Connect(invalidate)
 }
 
 export function tr(key: Message, args?: Record<string, string | number>): string {
-    return i18n.T(key, args)
+  return i18n.T(key, args)
 }
 
 export function selectionLabel(name: string, count: number) {
-    return tr('batch.selected', { name, count })
+  return tr('batch.selected', { name, count })
 }
 
 export function confirmation(action: string, count: number) {
-    return tr('batch.confirm', { action, count })
+  return tr('batch.confirm', { action, count })
 }
 
 export function timestampLabel(value: string, label: string) {
-    if (!label) return value
-    return tr(/^\d{2,4}-/.test(value) ? 'time.dateLabel' : 'time.label', { value, label })
+  if (!label) return value
+  return tr(/^\d{2,4}-/.test(value) ? 'time.dateLabel' : 'time.label', { value, label })
 }

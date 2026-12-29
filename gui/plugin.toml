@@ -8,12 +8,8 @@ homepage = "https://github.com/ImmortalD/opencode-project-groups"
 
 contract = "1.22"
 entry = "init.ts"
-capabilities = [
-    # Manage sessions, synchronize read status, and create scratch directories.
-    "server-write",
-    # Open local project directories in Windows File Explorer.
-    "process",
-]
+# Manage sessions, synchronize read status, and create scratch directories.
+capabilities = ["server-write"]
 
 # Sidebar layout, sorting, appearance, and navigation preferences.
 [[stores]]

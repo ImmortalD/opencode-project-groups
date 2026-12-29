@@ -1,39 +1,16 @@
 import { sessionKey } from '../core/keys'
-import { questions, questionHistory, PREVIEW_CHARS, type Question } from './history'
+import { questions, questionHistory, type Question } from './history'
 import { tr } from '../i18n/index'
 import type { Host, Store, LayoutObserver, WindowMetrics } from '../types/types'
 import { fallbackPosition } from './fallback'
 import { railBounds } from './geometry'
 import { LEGACY_RAIL_INSETS, RAIL_SCALES, RAIL_WIDTH } from './constants'
-import { PREVIEW } from '../constants/options'
 import { questionPanel } from './question-panel'
+import { mergeQuestions, railPage, questionPreview } from './question-model'
 
 // Wait for a quiet interval between native paging and scroll events.
 const JUMP_SETTLE_SECONDS = 0.45
-
-// Start with the complete question history, then overlay richer
-// live turns by user message ID. Either source can arrive first
-// when a session opens.
-function mergeQuestions(base: Question[] | undefined, live: Question[]) {
-  if (!base?.length) return live
-  const rows = base.map((r) => ({ ...r }))
-  const index = new Map(rows.map((r) => [r.id, r]))
-  for (const r of live) {
-    const cur = index.get(r.id)
-    // A partially loaded turn may have no answer text yet. Replace only
-    // populated fields so loading a new slice cannot erase a useful preview.
-    if (cur) {
-      if (r.ids.length) cur.ids = r.ids.slice()
-      if (r.question) cur.question = r.question
-      if (r.timestamp) cur.timestamp = r.timestamp
-      if (r.answer) cur.answer = r.answer
-    } else {
-      rows.push({ ...r })
-      index.set(r.id, rows[rows.length - 1])
-    }
-  }
-  return rows
-}
+const TURN_DELAY_SECONDS = 0.15
 
 // Register the rail as a window overlay. Its geometry follows the
 // host layout while its data comes from the routed session and timeline.
@@ -63,7 +40,8 @@ function registerNavigation(
     merged = undefined
     redraw()
   }
-  const { histories, loading, loadHistory } = questionHistory(server, refreshQuestions)
+  const history = questionHistory(server, () => host.svc('System').Now(), refreshQuestions)
+  host.onRemoved(history.forget)
   const fallback = measure ? null : fallbackPosition(layout, metrics, redraw, changed)
   // Streaming can emit many timeline changes per response. Batch
   // content refreshes while allowing active-message changes to move
@@ -71,7 +49,7 @@ function registerNavigation(
   timeline.Changed.Connect(() => {
     if (timelinePending) return
     timelinePending = true
-    task.delay(0.15, () => {
+    task.delay(TURN_DELAY_SECONDS, () => {
       timelinePending = false
       refreshQuestions()
     })
@@ -97,8 +75,7 @@ function registerNavigation(
     redraw()
   })
   // Hover indices belong to the previous conversation. Invalidate the
-  // merge and request fresh history even when returning to a
-  // previously visited session.
+  // merge and validate the cache on the next visible route.
   sessions.RoutedChanged.Connect(() => {
     panel.routeChanged()
     selection = undefined
@@ -106,12 +83,11 @@ function registerNavigation(
     refreshRoute = true
     refreshQuestions()
   })
-  host.svc('Store').Value('preferences', {}).Changed.Connect(redraw)
 
   function render(view: View, props: WindowOverlaySlotProps) {
     // Read both signal versions before any early return. A hidden rail
     // must still receive the update that makes it visible on a later route.
-    const settingsVersion = changed.Version()
+    changed.Version()
     const redrawVersion = version.Version()
     const windowHeight = Number(props?.height)
     // The overlay can provide a window height before older hosts expose
@@ -127,6 +103,9 @@ function registerNavigation(
     const routed = sessions.Routed(),
       cfg = store.get().nav
     if (!routed || !cfg.show) return null
+    // Layout and preferences share a wake-up signal, but only the actual
+    // navigation values and locale belong in this overlay's memo key.
+    const settingsVersion = JSON.stringify([cfg, host.svc('I18n').Locale().tag])
     const s = routed
     // The optional review pane occupies part of the overlay. Its
     // reported width only reduces the chat area while the pane is open.
@@ -196,40 +175,24 @@ function registerNavigation(
       // session. Request a refresh in the background to pick up questions
       // added since the last visit.
       const hkey = sessionKey(s.serverId, s.id)
-      const base = histories.get(hkey)
-      if (refreshRoute && !loading.has(hkey)) {
+      if (refreshRoute || (merged?.key !== hkey && !history.get(hkey))) {
         refreshRoute = false
-        loadHistory(s, !!base)
-      } else if (base === undefined) loadHistory(s, false)
-      if (merged?.key !== hkey)
-        merged = { key: hkey, rows: mergeQuestions(base, questions(timeline.Turns(s.id))) }
+        history.visit(s)
+      }
+      if (merged?.key !== hkey) {
+        const rows = mergeQuestions(history.get(hkey), questions(timeline.Turns(s.id)))
+        history.remember(hkey, rows)
+        merged = { key: hkey, rows }
+      }
       const rows = merged.rows
       if (!rows.length) return null
       // An active reply selects its parent question. If the timeline has
       // no matching anchor, start at the newest question until it reports one.
-      const selected = selection ? rows.findIndex(r => r.id === selection?.id) : -1
+      const selected = selection ? rows.findIndex((r) => r.id === selection?.id) : -1
       const index = selected >= 0 ? selected : rows.findIndex((r) => r.ids.includes(active ?? ''))
       const current = index < 0 ? rows.length - 1 : index
       const center = hover == null ? current : hover
-      // Prefer the configured spacing. Compress only while every bar
-      // retains a usable hit area; otherwise reserve two slots for
-      // navigation between sections.
-      const preferred = cfg.gap + 4
-      let step = preferred,
-        capacity = Math.max(1, Math.floor(boxHeight / preferred))
-      if (rows.length * preferred <= boxHeight) {
-        capacity = rows.length
-      } else {
-        const fit = Math.floor(boxHeight / rows.length)
-        if (fit >= 9) {
-          step = fit
-          capacity = rows.length
-        } else capacity = Math.max(1, Math.floor(boxHeight / preferred) - 2)
-      }
-      // Center the visible slice on the current question and clamp both
-      // ends. Hover changes the emphasis without moving the slice
-      // under the pointer.
-      const first = Math.max(0, Math.min(current - Math.floor(capacity / 2), Math.max(0, rows.length - capacity)))
+      const { first, capacity, step } = railPage(boxHeight, rows.length, current, cfg.gap)
 
       // Overlay callbacks can outlive their original route. Check both
       // server and session before changing hover state or scrolling the timeline.
@@ -237,20 +200,7 @@ function registerNavigation(
         const live = sessions.Routed()
         return !!live && live.id === s.id && live.serverId === s.serverId && host.current() === s.serverId
       }
-      // Always count the merged conversation, including rows outside
-      // the visible rail page and rows excluded by panel search.
-      function describe(i: number) {
-        const r = rows[i]
-        const time = r.timestamp ? host.svc('I18n').Date(r.timestamp, 'dateTime') : ''
-        const index = cfg.total ? `${i + 1}/${rows.length}` : i + 1
-        const label = tr('nav.question', { index, time })
-        const preview = [label, r.question.slice(0, PREVIEW_CHARS)]
-        if (cfg.preview === PREVIEW.ANSWER) {
-          if (s.busy && i === rows.length - 1) preview.push(tr('nav.responding'))
-          else if (r.answer) preview.push(r.answer)
-        }
-        return { label, help: cfg.preview === PREVIEW.OFF ? undefined : preview.join('\n') }
-      }
+      const describe = questionPreview(rows, cfg, s.busy, host.svc('I18n'))
       function bar(r: Question, i: number) {
         const running = s.busy && i === rows.length - 1
         const distance = Math.abs(i - center)
@@ -345,11 +295,22 @@ function registerNavigation(
           </col>
         </row>
       )
-      return panel.render({
-        origin: { left: left + barWidth + 4, top },
-        width: hostWidth, height, rows, current, cfg, preview: describe, go, isCurrent,
-        busy: !!s.busy, settingsVersion,
-      }, rail)
+      return panel.render(
+        {
+          origin: { left: left + barWidth + 4, top },
+          width: hostWidth,
+          height,
+          rows,
+          current,
+          cfg,
+          preview: describe,
+          go,
+          isCurrent,
+          busy: !!s.busy,
+          settingsVersion,
+        },
+        rail,
+      )
     })
   }
   ctx.AddSlot({ id: 'session-manager-question-nav', at: 'window.overlay', render })

@@ -1,6 +1,6 @@
 import type { Host, Snapshot, Store, SessionRow } from '../types/types'
 import { GROUP } from '../constants/groups'
-import { draftId, sessionKey, projectKey, orderKey } from '../core/keys'
+import { draftId, sessionKey, projectKey, orderKey, isDraftTab } from '../core/keys'
 import { groups, decorate, hasProject, directoryKey } from '../core/groups'
 import { eligible } from '../core/query'
 import { tr } from '../i18n/index'
@@ -33,7 +33,9 @@ export function draftTracker(
   function remember(id: string, source: Snapshot, projectId?: string) {
     if (!source.server) return
     drafts.set(id, {
-      server: source.server, projectId, created: system.Now(),
+      server: source.server,
+      projectId,
+      created: system.Now(),
       existing: new Set(source.sessions.filter((x) => !x.draftTab).map((x) => x.id)),
     })
     cached = undefined
@@ -48,9 +50,7 @@ export function draftTracker(
     if (!server) return source
     // Require both draft kind and an absent session ID. During the send
     // transition Desktop can expose a session ID before the tab kind changes.
-    const open = (tabs.List?.() ?? []).filter((t) =>
-      t.server === server && t.kind === 'draft' && !t.sessionId,
-    )
+    const open = (tabs.List?.() ?? []).filter((t) => t.server === server && isDraftTab(t))
     if (!open.length) {
       cached = undefined
       return source
@@ -69,8 +69,7 @@ export function draftTracker(
     // Later entries win: an explicit project root outranks a sandbox, and both
     // outrank a directory inferred from an older session.
     for (const row of source.sessions) add(row.directory, row.projectId)
-    for (const project of source.projects)
-      for (const path of project.sandboxes ?? []) add(path, project.id)
+    for (const project of source.projects) for (const path of project.sandboxes ?? []) add(path, project.id)
     for (const project of source.projects) add(project.directory, project.id)
     let existing: Set<string> | undefined
     let active = source.active
@@ -91,10 +90,15 @@ export function draftTracker(
       // conversation. An active draft takes precedence for sidebar highlighting.
       if (tab.active) active = id
       rows.push({
-        id, serverId: server, draftTab: tab.id, projectId, directory: tab.directory,
+        id,
+        serverId: server,
+        draftTab: tab.id,
+        projectId,
+        directory: tab.directory,
         title: tab.title || tr(projectId ? 'session.new' : 'sidebar.newChat'),
         input: host.input.draftHas(server, tab.id),
-        created: pending.created, updated: pending.created,
+        created: pending.created,
+        updated: pending.created,
       })
     }
     const data = { ...source, active, sessions: [...rows, ...source.sessions] }
@@ -121,8 +125,11 @@ export function draftTracker(
       // Reusing the tab to open an existing session must not transfer the draft's pin or order.
       const sent = tab && s && !pending.existing?.has(s.id) ? s : undefined
       const key = sent && sessionKey(sent.serverId, sent.id)
-      const lists = sent ? hasProject(sent.projectId)
-        ? [projectKey(sent.serverId, sent.projectId), GROUP.RECENT] : [GROUP.CHATS] : []
+      const lists = sent
+        ? hasProject(sent.projectId)
+          ? [projectKey(sent.serverId, sent.projectId), GROUP.RECENT]
+          : [GROUP.CHATS]
+        : []
       const targets = lists.map((k) => orderKey(pending.server, k))
       let changed = !!flags[old]
       // Only the pin follows the session. The draft title and other
@@ -136,9 +143,10 @@ export function draftTracker(
       for (const [order, values] of Object.entries(orders)) {
         if (!values.includes(old)) continue
         changed = true
-        orders[order] = key && targets.includes(order)
-          ? values.filter((v) => v !== key).map((v) => v === old ? key : v)
-          : values.filter((v) => v !== old)
+        orders[order] =
+          key && targets.includes(order)
+            ? values.filter((v) => v !== key).map((v) => (v === old ? key : v))
+            : values.filter((v) => v !== old)
       }
       // Recompute placement with the transferred pin before revealing a
       // page. Projects and Recent may use different limits, filters and
@@ -153,7 +161,11 @@ export function draftTracker(
             changed = true
           }
           const rows = eligible(batchRows(g, k), cfg, system.Now(), false, false, orders[order])
-          revealDraft(k, rows.findIndex((x) => x.key === key), cfg.maxRows)
+          revealDraft(
+            k,
+            rows.findIndex((x) => x.key === key),
+            cfg.maxRows,
+          )
         }
       }
       if (changed) store.set({ orders, flags })
